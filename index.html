@@ -43,6 +43,14 @@ body[data-m=side] #bTune{display:block}
 #tune label{display:block;margin:0 0 10px}#tune .v{float:right;color:#ffd23f}
 #tune input{display:block;width:100%;margin:4px 0 0;accent-color:#ffd23f;touch-action:pan-x}
 #tuneReset{width:100%;min-height:36px;border:0;border-radius:18px;background:#fff;color:#22223b;font:14px "DotGothic16",sans-serif}
+#cbar{position:absolute;left:0;right:0;bottom:16px;z-index:2;display:none;justify-content:center;gap:12px}
+body[data-m=clear] #cbar{display:flex}
+.cb{min-width:120px;min-height:48px;padding:0 18px;border:0;border-radius:24px;background:#fff;color:#22223b;font:18px "DotGothic16",sans-serif;box-shadow:0 4px 0 #11121f;touch-action:manipulation}
+.cb.go{background:var(--acc)}
+#shint{position:absolute;left:50%;top:50%;z-index:2;display:none;margin:-4px 0 0 -14px;font-size:30px;pointer-events:none;animation:shint 1.6s ease-in-out infinite}
+body.shint #shint{display:block}
+@keyframes shint{0%,15%{transform:translate(0,0)}45%,60%{transform:translate(0,-34px)}85%,100%{transform:translate(0,0)}}
+body[data-m=clear] #bJump{opacity:.3}
 button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #help,#rot{position:fixed;inset:0;z-index:10;background:rgba(17,18,31,.96);display:none}
 #help{padding:calc(env(safe-area-inset-top) + 20px) calc(env(safe-area-inset-right) + 22px) calc(env(safe-area-inset-bottom) + 20px) calc(env(safe-area-inset-left) + 22px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
@@ -61,10 +69,11 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 <div id="app">
   <div id="view"><div id="scr"><canvas id="c" width="320" height="288" aria-label="ゲーム画面"></canvas></div>
     <button id="bTune" aria-label="ちょうせいパネル" aria-expanded="false">⚙</button>
+    <div id="cbar"><button class="cb" id="bAgain">もう一度</button><button class="cb go" id="bNext">次へ</button></div>
     <div id="tune" role="dialog" aria-label="ちょうせい"><div id="tuneRows"></div><button id="tuneReset">もとにもどす</button></div>
   </div>
   <div id="ctl">
-    <div id="stick" aria-label="仮想スティック"><div id="base"></div><div id="knob"></div></div>
+    <div id="stick" aria-label="仮想スティック"><div id="base"></div><div id="knob"></div><div id="shint" aria-hidden="true">👆</div></div>
     <div id="mid">
       <button class="sm" id="bPause" aria-label="ポーズ">II</button>
       <button class="sm" id="bSnd" aria-label="音のオンオフ">音</button>
@@ -237,19 +246,39 @@ const LV=[
 /* top-down ball physics with lines drawn on the board: lines on the floor are walls, lines over a hole are bridges */
 const LP={R:8,F:.09,FR:.965,E:.25,LR:2,SPACE:2.5,INK:80,REGEN:.4,LIFE:180,BRW:8,TURN:.2,ENDS:4,IDLE:.15,BRAKE:.93,RBRAKE:.94,VMAX:2.4,LE:.3};
 const inRect=(x,y,r)=>x>=r[0]&&x<=r[0]+r[2]&&y>=r[1]&&y<=r[1]+r[3];
-function makeLineCourse(o={}){
- const W=160,H=900,belt=o.belt??.12;
- return {W,H,
-  walls:[[0,0,12,H],[148,0,12,H],[0,0,W,12],[0,H-12,W,12]],
-  // void first, then floor pieces laid back over it
-  holes:[[12,720,136,o.hole||34],[12,470,136,210],[12,330,88,90],[52,120,96,170]],
-  floors:[[68,600,o.path||24,80],[68,580,56,o.path||24],[124-(o.path||24),470,o.path||24,134]],
-  belts:[[100,300,48,120,0,-belt,1],[68,600,24,80,-(o.wind??.04),0],[100,470,24,110,(o.wind??.04),0]],
-  goal:[12,60,40,50],
-  cps:[{x:80,y:860},{x:80,y:700},{x:80,y:445},{x:32,y:270}],
-  signs:[{x:80,y:741,t:'あな'},{x:40,y:640,t:'がけの ほそみち'},{x:60,y:376,t:'きゅうカーブ'}],
-  lines:[],strokes:[],ink:LP.INK,t:0};
+/* the five stages, played in order. y grows downward and every stage is climbed from the bottom.
+   holes are void; floors are laid back over the void; belts push (the 7th value marks a slippery speed belt);
+   demo is the path the finger icon traces to show what to draw */
+const STAGES=[
+ {H:760,start:[30,716],goal:[12,24,56,40],
+  walls:[[12,560,104,14],[44,380,104,14],[12,200,104,14]]},
+ {H:1000,start:[80,956],goal:[12,24,136,40],
+  holes:[[12,780,136,30],[12,520,136,36],[12,250,136,40]],walls:[[44,650,104,14],[12,390,104,14]],
+  demo:[[80,826],[80,764]]},
+ {H:880,start:[80,830],goal:[12,24,136,40],
+  holes:[[12,180,136,540]],
+  floors:[[68,580,24,140],[68,556,60,24],[104,380,24,200],[40,356,88,24],[40,180,24,200]],
+  belts:[[68,600,24,120,0,-.06,1],[104,400,24,156,0,-.06,1],[40,200,24,156,0,-.06,1]],
+  demo:[[70,559],[126,559]]},
+ {H:1100,start:[124,1060],goal:[12,24,48,40],
+  holes:[[12,12,136,1076]],
+  floors:[[100,740,48,348],[12,700,136,40],[12,460,48,280],[12,420,136,40],[100,220,48,240],[12,180,136,40],[12,24,48,196]],
+  belts:[[100,706,48,290,0,-.16,1],[12,426,48,240,0,-.16,1],[100,186,48,200,0,-.16,1]],
+  demo:[[102,702],[146,738]]},
+ {H:1120,start:[80,1076],goal:[12,24,40,40],inkK:.55,regenK:.45,
+  holes:[[12,920,136,32],[12,580,136,320],[12,320,88,180],[52,40,96,240]],
+  floors:[[68,740,24,160],[68,716,56,24],[100,580,24,160]],
+  belts:[[68,740,24,160,-.04,0],[100,580,24,136,.04,0],[100,340,48,140,0,-.12,1]]},
+];
+function makeLineCourse(i=0){
+ const d=STAGES[i],W=160,H=d.H,ik=d.inkK||1;
+ return {W,H,i,
+  walls:[[0,0,12,H],[148,0,12,H],[0,0,W,12],[0,H-12,W,12],...(d.walls||[])],
+  holes:d.holes||[],floors:d.floors||[],belts:d.belts||[],goal:d.goal,demo:d.demo,
+  start:{x:d.start[0],y:d.start[1]},inkK:ik,regenK:d.regenK||1,
+  lines:[],strokes:[],ink:LP.INK*ik,t:0,drew:false};
 }
+const inkMax=co=>LP.INK*co.inkK;
 const isHole=(co,x,y)=>co.holes.some(h=>inRect(x,y,h))&&!co.floors.some(f=>inRect(x,y,f));
 function makeBall(x,y){return {x,y,vx:0,vy:0,a:0,roll:0,fall:0,fx:0,fy:-1}}
 function circRect(cx,cy,r,R){
@@ -279,7 +308,7 @@ function strokeTo(co,s,b,x,y){
  s.last={x:lx,y:ly};
 }
 function ageLines(co){
- co.t++;co.ink=Math.min(LP.INK,co.ink+LP.REGEN);
+ co.t++;co.ink=Math.min(inkMax(co),co.ink+LP.REGEN*co.regenK);
  if(co.lines.length&&co.t-co.lines[0].t>LP.LIFE){co.lines=co.lines.filter(p=>co.t-p.t<=LP.LIFE);for(const s of co.strokes)s.pts=s.pts.filter(p=>co.t-p.t<=LP.LIFE);co.strokes=co.strokes.filter(s=>s.pts.length||s.live)}
 }
 function supportedBall(b,co){
@@ -403,6 +432,7 @@ function closeHelp(){helpEl.classList.remove('open')}
 cv.addEventListener('pointerdown',e=>{
  e.preventDefault();au();lockOri();
  if(mode==='side'){penDown(e);return}
+ if(mode==='sideclear')return;
  if(mode==='title'){const r=cv.getBoundingClientRect(),f=(e.clientX-r.left)/r.width;if(f<.3)return nav('l');if(f>.7)return nav('r')}
  press();setTimeout(release,130);
 });
@@ -479,9 +509,9 @@ function next(){if(lvI+1<LV.length)load(lvI+1);else{mode='end';clrT=0}}
 function press(){
  jumpHeld=true;
  if(mode==='play'){jumpQ=8;return}
- if(mode==='title'){S.sel();const o=opts()[sel];o.test?startSide():begin(o.i)}
+ if(mode==='title'){S.sel();const o=opts()[sel];startSide(0)}
  else if(mode==='sidepause')mode='side';
- else if(mode==='sideclear'&&clrT>45)startSide();
+ else if(mode==='sideclear'&&clrT>45)nextStage();
  else if(mode==='intro'&&msgT<80)mode='play';
  else if(mode==='clear'&&clrT>45)next();
  else if((mode==='over'||mode==='end')&&clrT>45)mode='title';
@@ -710,10 +740,7 @@ function drawTitle(){
  const bx=VW/2+Math.sin(frame/40)*48;
  drawBall(bx,83,1,1,0,0,(bx-VW/2)/6);
  mask(STAR,28,74+Math.round(Math.sin(frame/9)*2),C.star,C.starO,C.starL);mask(STAR,124,74+Math.round(Math.cos(frame/9)*2),C.star,C.starO,C.starL);
- const os=opts(),o=os[sel]||os[0],nn=os.length>1;
- txt((nn?'◀ ':'')+(o.test?'テストコース':`ステージ ${o.i+1}`)+(nn?' ▶':''),VW/2,106,C.ink,8,'center');
- txt(o.test?'せんを かいて ころがれ':LV[o.i].name,VW/2,117,C.sub,7,'center');
- const bt=o.test?save.tb:save.best[o.i];if(bt)txt('ベスト '+bt.toFixed(1)+'びょう',VW/2,127,C.sub,6,'center');
+ txt('せんを かいて ころがれ',VW/2,112,C.sub,7,'center');
  if((frame>>5)&1)txt('タップで スタート',VW/2,138,C.ink,7,'center');
 }
 function draw(){
@@ -722,7 +749,7 @@ function draw(){
  if(mode==='title'){drawTitleBg();X.setTransform(2,0,0,2,0,oy*2);return drawTitle()}
  if(mode.startsWith('side')){drawSide();X.setTransform(2,0,0,2,0,oy*2);const cx=VW/2;
   if(mode==='sidepause'){box(40,62,80,30);txt('ポーズ',cx,77,C.white,9,'center')}
-  if(mode==='sideclear'){const r=sideRes;box(16,36,128,80);txt('ゴール！',cx,50,C.star,11,'center');txt(`タイム ${r.sec.toFixed(1)}びょう`,cx,66,C.white,8,'center');txt(`ミス ${r.falls}`,cx,78,C.white,8,'center');if(clrT>45&&(frame>>4)&1)txt('タップで もういちど',cx,100,C.white,7,'center')}
+  if(mode==='sideclear'){const r=sideRes;box(20,40,120,70);txt(`ステージ ${r.i+1} クリア`,cx,54,C.star,10,'center');txt(`タイム ${r.sec.toFixed(1)}びょう`,cx,72,C.white,8,'center');txt(`おちた かいすう ${r.falls}`,cx,86,C.white,8,'center');if(r.best)txt('ベスト きろく！',cx,100,C.bumL,7,'center')}
   return}
  drawWorld();drawHUD();
  X.setTransform(2,0,0,2,0,oy*2);
@@ -765,25 +792,30 @@ $('tuneReset').addEventListener('click',()=>{tuneV={};try{localStorage.removeIte
 for(const el of [tuneBtn,tuneEl])el.addEventListener('pointerdown',e=>e.stopPropagation());
 
 /* ---------- test course: draw lines on the board while playing ---------- */
-let COURSE=null,BALL=null,sideCp=null,sideT=0,sideFalls=0,sideRes=null,shake=0,inkWarn=0;
-buildTune();COURSE=makeLineCourse();
+let COURSE=null,BALL=null,sideCp=null,sideT=0,sideFalls=0,sideRes=null,shake=0,inkWarn=0,stageI=0,stickUsed=false;
+buildTune();COURSE=makeLineCourse(0);
 const scam={x:0,y:0},pens=new Map();
-const opts=()=>[{test:true},...Array.from({length:Math.min(save.un,LV.length)},(_,i)=>({i}))];
-function startSide(){
- COURSE=makeLineCourse();pens.clear();sideCp=COURSE.cps[0];BALL=makeBall(sideCp.x,sideCp.y);BALL.safe={x:sideCp.x,y:sideCp.y};sideT=0;sideFalls=0;shake=0;inkWarn=0;
+const opts=()=>[{test:true}];
+function startSide(i=stageI){
+ stageI=i;COURSE=makeLineCourse(i);pens.clear();sideCp=COURSE.start;BALL=makeBall(sideCp.x,sideCp.y);BALL.safe={x:sideCp.x,y:sideCp.y};sideT=0;sideFalls=0;shake=0;inkWarn=0;
  scam.y=camY();mode='side';K.clear();S.sel();
 }
-function spawnSide(){const p=BALL.safe||sideCp;Object.assign(BALL,{x:p.x,y:p.y,vx:0,vy:0,fall:0});COURSE.ink=LP.INK}
+function spawnSide(){const p=BALL.safe||sideCp;Object.assign(BALL,{x:p.x,y:p.y,vx:0,vy:0,fall:0});COURSE.ink=inkMax(COURSE)}
+function nextStage(){if(stageI+1<STAGES.length)startSide(stageI+1);else{mode='title';S.sel()}}
+const bNext=$('bNext');
+hold($('bAgain'),()=>{if(mode==='sideclear')startSide(stageI)});hold(bNext,()=>{if(mode==='sideclear')nextStage()});
 const FALLT=24; // 0.4 s of falling before the restart
-/* a safe spot: solid floor all round the ball (not a drawn bridge) and not on the speed belt */
+/* a safe spot: solid floor all round the ball (not a drawn bridge) */
 function safeSpot(b){
- if(COURSE.belts.some(z=>z[6]&&inRect(b.x,b.y,z)))return false;
- const d=LP.R+4;for(let i=0;i<8;i++){const a=i*Math.PI/4;if(isHole(COURSE,b.x+Math.cos(a)*d,b.y+Math.sin(a)*d))return false}
+ // not on a strong speed belt, nor on a belt that would push the ball over an edge before the player can react
+ if(COURSE.belts.some(z=>z[6]&&inRect(b.x,b.y,z)&&(Math.hypot(z[4],z[5])>=.1||isHole(COURSE,b.x+Math.sign(z[4])*28,b.y+Math.sign(z[5])*28))))return false;
+ const d=LP.R;for(let i=0;i<8;i++){const a=i*Math.PI/4;if(isHole(COURSE,b.x+Math.cos(a)*d,b.y+Math.sin(a)*d))return false}
  return !isHole(COURSE,b.x,b.y);
 }
 const camY=()=>clamp(BALL.y-VH*.62,-HB,COURSE.H-VH);
 function stepSide(){
  sideT++;
+ if(padIn||K.size)stickUsed=true;
  let ix=tilt.x,iy=tilt.y;const m=Math.hypot(ix,iy);if(m>1){ix/=m;iy/=m}
  stepBall(BALL,COURSE,ix,iy);
  if(BALL.fall){if(BALL.fall===1)tone(700,.35,{to:90,v:.04});if(++BALL.fall>FALLT){sideFalls++;spawnSide()}}
@@ -792,8 +824,9 @@ function stepSide(){
  if(shake>0)shake--;if(inkWarn>0)inkWarn--;
  for(const st of COURSE.strokes)if(st.flash)st.flash--;
  if(!BALL.fall&&inRect(BALL.x,BALL.y,COURSE.goal)){
-  mode='sideclear';clrT=0;pens.clear();const sec=sideT/60;sideRes={sec,falls:sideFalls};
-  if(!save.tb||sec<save.tb)save.tb=+sec.toFixed(2);store();S.clear();
+  mode='sideclear';clrT=0;pens.clear();const sec=sideT/60;save.lb=save.lb||[];const best=!save.lb[stageI]||sec<save.lb[stageI];
+  sideRes={sec,falls:sideFalls,i:stageI,best};if(best)save.lb[stageI]=+sec.toFixed(2);store();S.clear();
+  bNext.textContent=stageI+1<STAGES.length?'次へ':'おわり';
  }
  scam.y+=(camY()-scam.y)*.12;
 }
@@ -808,10 +841,23 @@ function penAt(e){
  if(used>0&&(penTone+=used)>=LP.SPACE*2){penTone=0;tone(900+Math.random()*500,.018,{w:'triangle',v:.012})}
  if(COURSE.ink<LP.SPACE&&s.last&&Math.hypot(x-s.last.x,y-s.last.y)>1){if(!inkWarn)tone(140,.06,{v:.02});inkWarn=36}
 }
-function penDown(e){if(mode!=='side')return;try{cv.setPointerCapture(e.pointerId)}catch(_){}pens.set(e.pointerId,beginStroke(COURSE));penAt(e)}
+function penDown(e){if(mode!=='side')return;COURSE.drew=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}pens.set(e.pointerId,beginStroke(COURSE));penAt(e)}
 cv.addEventListener('pointermove',e=>{if(mode!=='side'||!pens.has(e.pointerId))return;const list=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const ev of (list.length?list:[e]))penAt(ev)});
 const penUp=e=>{pens.delete(e.pointerId)};
 cv.addEventListener('pointerup',penUp);cv.addEventListener('pointercancel',penUp);
+/* a pointing finger, fingertip at x,y */
+const HAND=['..##.......','.#ww#......','.#ww#......','.#ww###....','.#wwwww##..','##wwwwwww#.','#w#wwwwwww#','#wwwwwwwww#','.#wwwwwwww#','.#wwwwwww#.','..#wwwwww#.','...######..'];
+function fingerIcon(x,y){x=Math.round(x)-2;y=Math.round(y);
+ HAND.forEach((row,j)=>{for(let i=0;i<row.length;i++){const c=row[i];if(c!=='.')px(x+i,y+j,c==='#'?C.ink:C.white,1,1)}})}
+/* the finger traces the line to draw, leaving a dotted trail, then rests and repeats */
+function drawDemo(pts,oy){
+ const T=110,t=Math.min(1,(frame%(T+50))/T),L=[];let tot=0;for(let i=1;i<pts.length;i++){const l=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);L.push(l);tot+=l}
+ let d=t*tot,fx=pts[0][0],fy=pts[0][1];
+ for(let i=1;i<pts.length;i++){const [ax,ay]=pts[i-1],[bx,by]=pts[i],l=L[i-1],u=Math.min(1,d/l);
+  for(let q=0;q<=u*l;q+=3){const qx=Math.round(ax+(bx-ax)*q/l),qy=Math.round(ay+(by-ay)*q/l);px(qx-1,qy+oy-1,isHole(COURSE,qx,qy)?C.white:C.ink,2,2)}
+  fx=ax+(bx-ax)*u;fy=ay+(by-ay)*u;d-=l;if(d<=0)break}
+ if((frame%(T+50))<T+40)fingerIcon(fx,fy+oy);
+}
 function drawSide(){
  const oy=-Math.round(scam.y),R=(r,col)=>px(r[0],r[1]+oy,col,r[2],r[3]);
  px(0,0,C.hole,VW,VH);
@@ -820,14 +866,12 @@ function drawSide(){
  const y0=Math.max(0,Math.floor(scam.y/16)*16),y1=Math.min(COURSE.H,scam.y+VH+16);
  for(let y=y0;y<y1;y+=16)for(let x=0;x<COURSE.W;x+=16){const c=((x+y)/16)&1?C.fl2:C.fl;if(isHole(COURSE,x+8,y+8)&&isHole(COURSE,x+1,y+1)&&isHole(COURSE,x+15,y+15))continue;R([x,y,16,16],c)}
  for(const h of COURSE.holes){R(h,C.hole)}
- for(const f of COURSE.floors){for(let y=f[1];y<f[1]+f[3];y+=8)for(let x=f[0];x<f[0]+f[2];x+=8)R([x,y,Math.min(8,f[0]+f[2]-x),Math.min(8,f[1]+f[3]-y)],((x+y)/8)&1?C.fl2:C.fl);R([f[0],f[1]+f[3],f[2],2],C.cliff)}
+ for(const f of COURSE.floors){for(let y=f[1];y<f[1]+f[3];y+=8)for(let x=f[0];x<f[0]+f[2];x+=8)R([x,y,Math.min(8,f[0]+f[2]-x),Math.min(8,f[1]+f[3]-y)],((x+y)/8)&1?C.fl2:C.fl);for(let x=f[0];x<f[0]+f[2];x+=2)if(isHole(COURSE,x+1,f[1]+f[3]+1))R([x,f[1]+f[3],2,2],C.cliff)}
  for(const h of COURSE.holes)for(let x=h[0];x<h[0]+h[2];x+=2)if(!isHole(COURSE,x,h[1]-1))R([x,h[1],2,3],C.cliff);
  for(const z of COURSE.belts){const ux=Math.sign(z[4]),uy=Math.sign(z[5]),ph=Math.floor(frame*(Math.abs(z[4])+Math.abs(z[5]))*12)%16,ch=ux>0?'→':ux<0?'←':uy<0?'↑':'↓';
   for(let j=8;j<z[3];j+=16)for(let i=8;i<z[2];i+=16){const x=z[0]+i+ux*(ph-8),y=z[1]+j+uy*(ph-8);if(x<z[0]+3||x>z[0]+z[2]-3||y<z[1]+4||y>z[1]+z[3]-3)continue;txt(ch,x,y+oy,C.arrow,7,'center')}}
  {const g=COURSE.goal;for(let j=0;j*8<g[3];j++)for(let i=0;i*8<g[2];i++)R([g[0]+i*8,g[1]+j*8,Math.min(8,g[2]-i*8),Math.min(8,g[3]-j*8)],(i+j)&1?C.gA:C.gB)}
  for(const w of COURSE.walls){R(w,C.wTop);R([w[0],w[1]+w[3]-3,w[2],3],C.wFace)}
- for(const g of COURSE.signs)txt(g.t,g.x,g.y+oy,isHole(COURSE,g.x,g.y-3)?C.white:C.ink,7,'center');
- for(const q of COURSE.cps){if(q===COURSE.cps[0])continue;const x=q.x+18,y=q.y+oy;px(x,y-10,C.pole,1,12);px(x+1,y-10,q.y>=sideCp.y?C.flagOn:C.flag,5,3)}
  // drawn lines: bridges are planks, walls are blue; both fade out at the end of their life
  X.lineCap='round';X.lineJoin='round';
  const BLINK=45;
@@ -837,12 +881,12 @@ function drawSide(){
   if(s.flash){X.strokeStyle=C.white;X.lineWidth=LP.LR*2+3;X.beginPath();X.moveTo(a.x,a.y+oy);X.lineTo(b.x,b.y+oy);X.stroke();continue}
   if(a.bridge){X.strokeStyle=C.wFace;X.lineWidth=LP.LR*2+3;X.beginPath();X.moveTo(a.x,a.y+oy);X.lineTo(b.x,b.y+oy);X.stroke();X.strokeStyle=C.cliffT;X.lineWidth=LP.LR*2+1;X.beginPath();X.moveTo(a.x,a.y+oy);X.lineTo(b.x,b.y+oy);X.stroke()}
   else{X.strokeStyle=C.bum;X.lineWidth=LP.LR*2;X.beginPath();X.moveTo(a.x,a.y+oy);X.lineTo(b.x,b.y+oy);X.stroke()}}}
+ if(COURSE.demo&&!COURSE.drew)drawDemo(COURSE.demo,oy);
  const s=BALL.fall?Math.max(0,1-BALL.fall/FALLT):1;drawBall(BALL.x,BALL.y+oy+(BALL.fall?Math.min(6,BALL.fall/5):0),s*LP.R/6,BALL.fx,BALL.fy,0,BALL.roll/LP.R);
  X.setTransform(2,0,0,2,0,0);
- px(0,0,C.hud,VW,HB);txt('ミス '+sideFalls,4,7,C.white,7);
- const bw=50,bx=64,left=COURSE.ink/LP.INK;txt('インク',bx-2,7,C.white,6,'right');const low=inkWarn>0||COURSE.ink<LP.SPACE*3,on=(frame>>3)&1;px(bx,3,low&&on?C.heart:C.ink,bw,8);px(bx+1,4,low?(on?C.white:C.heart):C.bum,Math.max(low?1:0,Math.round((bw-2)*left)),6);
+ px(0,0,C.hud,VW,HB);txt(`${COURSE.i+1}/${STAGES.length}`,4,7,C.white,7);
+ const bw=50,bx=64,left=COURSE.ink/inkMax(COURSE);txt('インク',bx-2,7,C.white,6,'right');const low=inkWarn>0||COURSE.ink<LP.SPACE*3,on=(frame>>3)&1;px(bx,3,low&&on?C.heart:C.ink,bw,8);px(bx+1,4,low?(on?C.white:C.heart):C.bum,Math.max(low?1:0,Math.round((bw-2)*left)),6);
  txt(fmt(sideT),157,7,C.white,8,'right');
- if(sideT<200&&sideT>20){box(14,HB+3,132,13);txt('がめんを なぞると せんが かける',VW/2,HB+10,C.white,6,'center')}
 }
 
 /* ---------- loop: physics runs at a fixed 60 steps per second ---------- */
@@ -852,7 +896,7 @@ function loop(now){
  let n=0;while(acc>=STEP&&n<10){step();acc-=STEP;n++}
  if(n===10)acc=0;
  draw();
- const mg=mode.startsWith('side')?'side':'';if(document.body.dataset.m!==mg)document.body.dataset.m=mg;
+ const mg=mode==='sideclear'?'clear':mode.startsWith('side')?'side':'';document.body.classList.toggle('shint',mode==='side'&&stageI===0&&!stickUsed);if(document.body.dataset.m!==mg)document.body.dataset.m=mg;
  if(!RM)scr.style.transform=mg==='side'?'none':`rotateX(${(-tilt.y*5).toFixed(2)}deg) rotateY(${(tilt.x*5).toFixed(2)}deg)`;
  const pl=mode==='pause'||mode==='sidepause'?'▶':'II';if(bP.textContent!==pl)bP.textContent=pl;
  const sl=mute?'消音':'音';if(bS.textContent!==sl)bS.textContent=sl;

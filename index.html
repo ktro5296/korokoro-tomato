@@ -567,7 +567,7 @@ function next(){if(lvI+1<LV.length)load(lvI+1);else{mode='end';clrT=0}}
 function press(){
  jumpHeld=true;
  if(mode==='play'){jumpQ=8;return}
- if(mode==='title'){S.sel();const o=opts()[sel];startSide(0)}
+ if(mode==='title'){S.sel();startSide(sel)}
  else if(mode==='sidepause')mode='side';
  else if(mode==='sideclear'&&clrT>45)nextStage();
  else if(mode==='intro'&&msgT<80)mode='play';
@@ -798,7 +798,10 @@ function drawTitle(){
  const bx=VW/2+Math.sin(frame/40)*48;
  drawBall(bx,83,1,1,0,0,(bx-VW/2)/6);
  mask(STAR,28,74+Math.round(Math.sin(frame/9)*2),C.star,C.starO,C.starL);mask(STAR,124,74+Math.round(Math.cos(frame/9)*2),C.star,C.starO,C.starL);
- txt('せんを かいて ころがれ',VW/2,112,C.sub,7,'center');
+ // stage select: tap the left or right side, or tilt the stick
+ txt(`◀ ステージ ${sel+1} ▶`,VW/2,106,C.ink,8,'center');
+ txt(STNAME[sel]||'',VW/2,117,C.sub,7,'center');
+ const bt=(save.lb||[])[sel];if(bt)txt('ベスト '+bt.toFixed(1)+'びょう',VW/2,127,C.sub,6,'center');
  if((frame>>5)&1)txt('タップで スタート',VW/2,138,C.ink,7,'center');
 }
 function draw(){
@@ -853,9 +856,10 @@ for(const el of [tuneBtn,tuneEl])el.addEventListener('pointerdown',e=>e.stopProp
 let COURSE=null,BALL=null,sideCp=null,sideT=0,sideFalls=0,sideRes=null,shake=0,inkWarn=0,stageI=0,stickUsed=false;
 buildTune();COURSE=makeLineCourse(0);
 const scam={x:0,y:0},pens=new Map();
-const opts=()=>[{test:true}];
+const STNAME=['ころがる','あな','がけの ほそみち','きゅうカーブ','ぜんぶ','ボス'];
+const opts=()=>STAGES.map((_,i)=>({i}));
 function startSide(i=stageI){
- stageI=i;COURSE=makeLineCourse(i);POPS=[];pens.clear();sideCp=COURSE.start;BALL=makeBall(sideCp.x,sideCp.y);BALL.safe={x:sideCp.x,y:sideCp.y};sideT=0;sideFalls=0;shake=0;inkWarn=0;
+ stageI=i;sel=i;COURSE=makeLineCourse(i);POPS=[];pens.clear();sideCp=COURSE.start;BALL=makeBall(sideCp.x,sideCp.y);BALL.safe={x:sideCp.x,y:sideCp.y};sideT=0;sideFalls=0;shake=0;inkWarn=0;
  scam.y=camY();mode='side';K.clear();S.sel();
 }
 function spawnSide(){const p=BALL.safe||sideCp;Object.assign(BALL,{x:p.x,y:p.y,vx:0,vy:0,fall:0});COURSE.ink=inkMax(COURSE)}

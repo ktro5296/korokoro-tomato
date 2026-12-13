@@ -235,7 +235,7 @@ const LV=[
 
 /*LINE-PHYS-START*/
 /* top-down ball physics with lines drawn on the board: lines on the floor are walls, lines over a hole are bridges */
-const LP={R:8,F:.09,FR:.965,E:.25,LR:2,SPACE:2.5,INK:80,REGEN:.4,LIFE:180,BRW:8,TURN:.2,ENDS:4,IDLE:.15,BRAKE:.93,RBRAKE:.94,VMAX:2.4,LE:.25};
+const LP={R:8,F:.09,FR:.965,E:.25,LR:2,SPACE:2.5,INK:80,REGEN:.4,LIFE:180,BRW:8,TURN:.2,ENDS:4,IDLE:.15,BRAKE:.93,RBRAKE:.94,VMAX:2.4,LE:.3};
 const inRect=(x,y,r)=>x>=r[0]&&x<=r[0]+r[2]&&y>=r[1]&&y<=r[1]+r[3];
 function makeLineCourse(o={}){
  const W=160,H=900,belt=o.belt??.12;
@@ -742,7 +742,7 @@ const TUNE=[
  {k:'life',name:'せんが きえるまで',min:1,max:6,step:.5,def:3,unit:'びょう',set:v=>LP.LIFE=v*60},
  {k:'regen',name:'インクの かいふく',min:5,max:60,step:1,def:24,unit:'/びょう',set:v=>LP.REGEN=v/60},
  {k:'ink',name:'インクの さいだいりょう',min:30,max:200,step:5,def:80,unit:'',set:v=>{LP.INK=v;if(COURSE)COURSE.ink=Math.min(COURSE.ink,v)}},
- {k:'bounce',name:'せんの はねかえり',min:0,max:1,step:.05,def:.25,unit:'',set:v=>LP.LE=v},
+ {k:'bounce',name:'せんの はねかえり',min:0,max:1,step:.05,def:.3,unit:'',set:v=>LP.LE=v},
  {k:'acc',name:'かそく',min:.03,max:.2,step:.01,def:.09,unit:'',set:v=>LP.F=v},
  {k:'vmax',name:'さいこうそく',min:1,max:4,step:.1,def:2.4,unit:'',set:v=>LP.VMAX=v},
 ];

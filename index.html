@@ -80,7 +80,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
     <dt>スティック</dt><dd>左下。中心から遠いほど強く傾き、速く転がる</dd>
     <dt>ジャンプ</dt><dd>右下のボタン。長押しで高く跳ぶ。画面タップでも跳べる</dd>
     <dt>タイトル</dt><dd>画面の左右をタップ（またはスティック左右）でステージ選択</dd>
-    <dt>テストコース</dt><dd>タイトルで選ぶ。キャラのまわりに形をなぞって描き、その形ごと転がって進む。ジャンプは使えない</dd>
+    <dt>テストコース</dt><dd>タイトルで選ぶ。キャラのまわりに形をなぞって描き、その形ごと転がって進む。形は進む向きが「まえ」。インクを使うほど重くなる。あな・せまいもん・かぎと とびら を こえてゴールへ。ジャンプは使えない</dd>
     <dt>キーボード</dt><dd>矢印・WASD＝傾き、スペース・Z＝ジャンプ、Enter＝ポーズ、M＝音、H＝この画面</dd>
   </dl>
   <h3>ルール</h3>
@@ -231,96 +231,111 @@ const LV=[
 "##########"]}
 ];
 
-/*SIDE-PHYS-START*/
-const SPH={R:8,RMAX:20,SPACE:2.5,INK:64,RS:1.7,MS:.012,G:.2,TILT:.27,TAU:5,MU:.8,MUW:.05,SCR:0,E:.12,VMAX:6,WMAX:.7,SUB:8};
-const sclamp=(v,a,b)=>v<a?a:v>b?b:v;
-/* the character plus the drawn line: one rigid body made of circles */
-function makeBody(pts,x,y){
- const cs=[{x:0,y:0,r:SPH.R,m:1,main:true}].concat(pts.map(p=>({x:p.x,y:p.y,r:SPH.RS,m:SPH.MS})));
- let M=0,cx=0,cy=0;for(const c of cs){M+=c.m;cx+=c.x*c.m;cy+=c.y*c.m}cx/=M;cy/=M;
- let I=.5*SPH.R*SPH.R,ext=SPH.R;
- for(const c of cs){ext=Math.max(ext,Math.hypot(c.x,c.y)+c.r);c.x-=cx;c.y-=cy;I+=c.m*(c.x*c.x+c.y*c.y)}
- return {x:x+cx,y:y+cy,vx:0,vy:0,a:0,w:0,M,I,cs,c0:cs[0],ext,ground:false};
-}
-function bodyCenter(b){const c=Math.cos(b.a),s=Math.sin(b.a);return {x:b.x+b.c0.x*c-b.c0.y*s,y:b.y+b.c0.x*s+b.c0.y*c}}
-function placeBody(b,x,y){const c=Math.cos(b.a),s=Math.sin(b.a);b.x=x-(b.c0.x*c-b.c0.y*s);b.y=y-(b.c0.x*s+b.c0.y*c);b.vx=b.vy=b.w=0}
-function makeCourse(o={}){
- const H=o.step||25,W=o.hole||42,RU=o.runup||24,Y=60,F=140,T=F-H,S0=60,S1=260,ST=380,H0=ST+RU,H1=H0+W,END=H1+130;
- const polys=[
-  [[-40,-300],[0,-300],[0,Y],[S0,Y],[S1,F],[ST,F],[ST,T],[H0,T],[H0,600],[-40,600]],
-  [[H1,T],[END,T],[END,-300],[END+40,-300],[END+40,600],[H1,600]]
- ];
- const segs=[];
- for(const p of polys)for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];if(a[1]>=590&&b[1]>=590)continue;
-  segs.push({mu:Math.abs(b[1]-a[1])>Math.abs(b[0]-a[0])*2?SPH.MUW:SPH.MU,ax:a[0],ay:a[1],bx:b[0],by:b[1],minx:Math.min(a[0],b[0]),maxx:Math.max(a[0],b[0]),miny:Math.min(a[1],b[1]),maxy:Math.max(a[1],b[1])})}
- return {polys,segs,cps:[{x:24,y:Y},{x:300,y:F},{x:ST+Math.min(20,RU/3),y:T}],goalX:END-30,killY:F+160,
-  zones:{slope:[S0,S1],step:ST,hole:[H0,H1],top:T,floor:F},
-  pit:[H0,T,H1,F+170],
-  signs:[{x:(S0+S1)/2,y:(Y+F)/2-14,t:'くだりざか'},{x:ST-26,y:F-30,t:'だんさ'},{x:H0+W/2,y:T-12,t:'あな'}]};
-}
-function contactsOf(b,co){
- const out=[],ca=Math.cos(b.a),sa=Math.sin(b.a);
- for(const c of b.cs){
-  const px=b.x+c.x*ca-c.y*sa,py=b.y+c.x*sa+c.y*ca,r=c.r;
-  for(const s of co.segs){
-   if(px+r<s.minx||px-r>s.maxx||py+r<s.miny||py-r>s.maxy)continue;
-   const dx=s.bx-s.ax,dy=s.by-s.ay,t=sclamp(((px-s.ax)*dx+(py-s.ay)*dy)/(dx*dx+dy*dy),0,1),qx=s.ax+dx*t,qy=s.ay+dy*t;
-   let nx=px-qx,ny=py-qy;const d=Math.hypot(nx,ny);if(d>=r||d<1e-9)continue;nx/=d;ny/=d;
-   out.push({nx,ny,pen:r-d,rx:qx-b.x,ry:qy-b.y,jn:0,jt:0,mu:t>0&&t<1?s.mu:SPH.MU,line:!c.main});
-  }
- }
- return out;
-}
-function solveContacts(b,cts){
- const iM=1/b.M,iI=1/b.I;
- for(const k of cts){
-  const vx=b.vx-b.w*k.ry,vy=b.vy+b.w*k.rx,vn=vx*k.nx+vy*k.ny;
-  k.rn=k.rx*k.ny-k.ry*k.nx;k.kn=iM+k.rn*k.rn*iI;k.tx=-k.ny;k.ty=k.nx;k.rt=k.rx*k.ty-k.ry*k.tx;k.kt=iM+k.rt*k.rt*iI;
-  k.bias=vn<-1?-SPH.E*vn:0;
- }
- for(let it=0;it<8;it++)for(const k of cts){
-  let vx=b.vx-b.w*k.ry,vy=b.vy+b.w*k.rx;const vn=vx*k.nx+vy*k.ny;
-  let d=(k.bias-vn)/k.kn;const j0=k.jn;k.jn=Math.max(0,j0+d);d=k.jn-j0;
-  b.vx+=d*k.nx*iM;b.vy+=d*k.ny*iM;b.w+=d*k.rn*iI;
-  vx=b.vx-b.w*k.ry;vy=b.vy+b.w*k.rx;const vt=vx*k.tx+vy*k.ty;
-  let e=-vt/k.kt;const t0=k.jt,lim=k.mu*k.jn;k.jt=sclamp(t0+e,-lim,lim);e=k.jt-t0;
-  b.vx+=e*k.tx*iM;b.vy+=e*k.ty*iM;b.w+=e*k.rt*iI;
- }
-}
-/* one fixed 1/60 s step. ix = stick left/right (-1..1): tilts gravity and gives a little rolling push */
-function stepBody(b,co,ix){
- const n=SPH.SUB,dt=1/n,th=ix*SPH.TILT,gx=SPH.G*Math.sin(th),gy=SPH.G*Math.cos(th);
- let ground=false;
- for(let s=0;s<n;s++){
-  b.vx+=gx*dt;b.vy+=gy*dt;
-  if(b.ground)b.w+=ix*SPH.TAU/b.I*dt;
-  b.w*=1-.003*dt;
-  b.x+=b.vx*dt;b.y+=b.vy*dt;b.a+=b.w*dt;
-  const cts=contactsOf(b,co);
-  if(cts.length){ground=true;solveContacts(b,cts);if(cts.some(k=>k.line)){const f=1-SPH.SCR;b.vx*=f;b.vy*=f;b.w*=f}}
-  for(let p=0;p<3;p++){const c=p?contactsOf(b,co):cts;if(!c.length)break;let m=c[0];for(const k of c)if(k.pen>m.pen)m=k;if(m.pen<.05)break;b.x+=m.nx*(m.pen-.02);b.y+=m.ny*(m.pen-.02)}
-  const sp=Math.hypot(b.vx,b.vy);if(sp>SPH.VMAX){b.vx*=SPH.VMAX/sp;b.vy*=SPH.VMAX/sp}
-  b.w=sclamp(b.w,-SPH.WMAX,SPH.WMAX);
-  b.ground=ground;
- }
-}
-/* drawing: resample a finger path at a fixed spacing, drop what is inside the character, stop when the ink runs out */
+/*TOP-PHYS-START*/
+/* top-down physics for the drawn shape: no gravity on screen, the stick pushes in any direction */
+const TP={R:8,RMAX:20,SPACE:2.5,INK:64,RS:1.7,M0:1,MS:.025,F:.09,FR:.965,TURN:.16,SUB:3,E:.15,KR:4,KFR:.93,KE:0,TOL:3,DM:9};
+function newShape(){return {strokes:[],pts:[],ink:0,last:null}}
 function addDrawPoint(sh,x,y){
- const R=SPH.R,d=Math.hypot(x,y);
- if(d<R||d>SPH.RMAX){sh.last=null;return}
- if(sh.ink+SPH.SPACE>SPH.INK+1e-6){sh.last=null;return}
- if(!sh.last){sh.strokes.push([{x,y}]);sh.pts.push({x,y});sh.ink+=SPH.SPACE;sh.last={x,y};return}
+ const R=TP.R,d=Math.hypot(x,y);
+ if(d<R||d>TP.RMAX){sh.last=null;return}
+ if(sh.ink+TP.SPACE>TP.INK+1e-6){sh.last=null;return}
+ if(!sh.last){sh.strokes.push([{x,y}]);sh.pts.push({x,y});sh.ink+=TP.SPACE;sh.last={x,y};return}
  let lx=sh.last.x,ly=sh.last.y,dx=x-lx,dy=y-ly,L=Math.hypot(dx,dy);
- while(L>=SPH.SPACE){
-  const nx=lx+dx/L*SPH.SPACE,ny=ly+dy/L*SPH.SPACE,nd=Math.hypot(nx,ny);
-  if(nd<R||nd>SPH.RMAX){sh.last=null;return}
-  if(sh.ink+SPH.SPACE>SPH.INK+1e-6){sh.last=null;return}
-  sh.strokes[sh.strokes.length-1].push({x:nx,y:ny});sh.pts.push({x:nx,y:ny});sh.ink+=SPH.SPACE;
+ while(L>=TP.SPACE){
+  const nx=lx+dx/L*TP.SPACE,ny=ly+dy/L*TP.SPACE,nd=Math.hypot(nx,ny);
+  if(nd<R||nd>TP.RMAX){sh.last=null;return}
+  if(sh.ink+TP.SPACE>TP.INK+1e-6){sh.last=null;return}
+  sh.strokes[sh.strokes.length-1].push({x:nx,y:ny});sh.pts.push({x:nx,y:ny});sh.ink+=TP.SPACE;
   lx=nx;ly=ny;dx=x-lx;dy=y-ly;L=Math.hypot(dx,dy);sh.last={x:lx,y:ly};
  }
 }
-function newShape(){return {strokes:[],pts:[],ink:0,last:null}}
-/*SIDE-PHYS-END*/
+/* the course: walls, holes, a gate, a key and a door. y grows downward; play goes bottom to top */
+function makeTopCourse(o={}){
+ const W=160,H=720,hole=o.hole||14,gate=o.gate||22,HY=560,GY=440,DY=200,DW=o.door||24;
+ const walls=[[0,0,12,H],[148,0,12,H],[0,0,W,12],[0,H-12,W,12],
+  [12,GY,(W-gate)/2-12,12],[(W+gate)/2,GY,148-(W+gate)/2,12],
+  [12,DY,(W-DW)/2-12,12],[(W+DW)/2,DY,148-(W+DW)/2,12]];
+ return {W,H,gate,walls,holes:[[12,HY,136,hole],[12,DY+20,136,o.pit||10]],door:{r:[(W-DW)/2,DY,DW,12],open:false},
+  key:{x0:o.kx||36,y0:o.ky||330},goal:[12,40,136,50],
+  cps:[{x:80,y:690},{x:80,y:HY-26},{x:80,y:GY-24},{x:80,y:DY-24}],
+  signs:[{x:80,y:HY+hole/2+3,t:'あな'},{x:80,y:GY+22,t:'せまいもん'},{x:80,y:DY-8,t:'とびら'},{x:o.kx||36,y:(o.ky||330)+14,t:'かぎ'}]};
+}
+function makeTopBody(pts,x,y){
+ const cs=[{x:0,y:0,r:TP.R,main:true},...pts.map(p=>({x:p.x,y:p.y,r:TP.RS}))];
+ return {x,y,vx:0,vy:0,a:0,roll:0,cs,M:TP.M0+pts.length*TP.MS,fall:0};
+}
+const inRect=(x,y,r)=>x>=r[0]&&x<=r[0]+r[2]&&y>=r[1]&&y<=r[1]+r[3];
+function worldCs(b,a=b.a){const c=Math.cos(a),s=Math.sin(a);return b.cs.map(p=>({x:b.x+p.x*c-p.y*s,y:b.y+p.x*s+p.y*c,r:p.r,main:p.main}))}
+/* how far a circle sits inside a rectangle, and which way pushes it out */
+function circRect(cx,cy,r,R){
+ const qx=Math.max(R[0],Math.min(cx,R[0]+R[2])),qy=Math.max(R[1],Math.min(cy,R[1]+R[3]));
+ let dx=cx-qx,dy=cy-qy,d=Math.hypot(dx,dy);
+ if(d>=r)return null;
+ if(d>1e-6)return {nx:dx/d,ny:dy/d,p:r-d};
+ const l=cx-R[0],rr=R[0]+R[2]-cx,t=cy-R[1],bb=R[1]+R[3]-cy,m=Math.min(l,rr,t,bb);
+ return m===l?{nx:-1,ny:0,p:r+l}:m===rr?{nx:1,ny:0,p:r+rr}:m===t?{nx:0,ny:-1,p:r+t}:{nx:0,ny:1,p:r+bb};
+}
+const solids=co=>co.door.open?co.walls:[...co.walls,co.door.r];
+function overlap(b,co,a){let s=0;for(const c of worldCs(b,a))for(const R of solids(co)){const h=circRect(c.x,c.y,c.r,R);if(h)s+=h.p}return s}
+function collideBody(b,co){
+ for(let it=0;it<4;it++){
+  let best=null;
+  for(const c of worldCs(b))for(const R of solids(co)){const h=circRect(c.x,c.y,c.r,R);if(h&&(!best||h.p>best.p))best=h}
+  if(!best)return;
+  b.x+=best.nx*best.p;b.y+=best.ny*best.p;
+  const vn=b.vx*best.nx+b.vy*best.ny;if(vn<0){b.vx-=(1+TP.E)*vn*best.nx;b.vy-=(1+TP.E)*vn*best.ny}
+ }
+}
+/* the body stays up while its weight centre is over the part of it resting on the floor */
+function hull(P){P=P.slice().sort((a,b)=>a.x-b.x||a.y-b.y);if(P.length<3)return P;const cr=(o,a,b)=>(a.x-o.x)*(b.y-o.y)-(a.y-o.y)*(b.x-o.x);const lo=[],up=[];for(const p of P){while(lo.length>1&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}for(const p of P.slice().reverse()){while(up.length>1&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}return lo.slice(0,-1).concat(up.slice(0,-1))}
+function segDist(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy;let t=L?((p.x-a.x)*dx+(p.y-a.y)*dy)/L:0;t=Math.max(0,Math.min(1,t));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)}
+function supported(b,co){
+ const ws=worldCs(b),sup=ws.filter(c=>!co.holes.some(h=>inRect(c.x,c.y,h)));
+ if(!sup.length)return false;
+ let mx=0,my=0,m=0;for(const c of ws){const w=c.main?TP.M0:TP.MS;mx+=c.x*w;my+=c.y*w;m+=w}
+ const g={x:mx/m,y:my/m},H=hull(sup);
+ if(H.length>=3){let inside=true;for(let i=0;i<H.length;i++){const a=H[i],q=H[(i+1)%H.length];if((q.x-a.x)*(g.y-a.y)-(q.y-a.y)*(g.x-a.x)<0){inside=false;break}}if(inside)return true}
+ for(let i=0;i<H.length;i++)if(segDist(g,H[i],H[(i+1)%H.length]||H[i])<=TP.TOL)return true;
+ return H.length===1&&Math.hypot(g.x-H[0].x,g.y-H[0].y)<=TP.TOL;
+}
+function makeKey(co){return {x:co.key.x0,y:co.key.y0,vx:0,vy:0,held:false,hold:0,fall:0,used:false}}
+function stepKey(k,b,co){
+ if(k.used)return;
+ if(k.fall){if(++k.fall>40){k.x=co.key.x0;k.y=co.key.y0;k.vx=k.vy=0;k.fall=0}return}
+ k.x+=k.vx;k.y+=k.vy;k.vx*=TP.KFR;k.vy*=TP.KFR;
+ const ns=[];
+ if(!b.fall)for(const c of worldCs(b)){
+  const dx=k.x-c.x,dy=k.y-c.y,d=Math.hypot(dx,dy),mn=c.r+TP.KR;
+  if(d<mn+2&&d>1e-6)ns.push([dx/d,dy/d]);
+  if(d<mn&&d>1e-6){const nx=dx/d,ny=dy/d;k.x+=nx*(mn-d);k.y+=ny*(mn-d);const vn=(k.vx-b.vx)*nx+(k.vy-b.vy)*ny;if(vn<0){k.vx-=(1+TP.KE)*vn*nx;k.vy-=(1+TP.KE)*vn*ny}}
+ }
+ // held = touched from two opposite-ish sides, like sitting in a cup
+ if(ns.some(a=>ns.some(q=>a[0]*q[0]+a[1]*q[1]<-.2)))k.hold=10;else if(k.hold)k.hold--;
+ k.held=k.hold>0;
+ if(k.held){const dx=b.x-k.x,dy=b.y-k.y,d=Math.hypot(dx,dy)||1;k.vx=b.vx+dx/d*.4;k.vy=b.vy+dy/d*.4}
+ if(!co.door.open){const D=co.door.r,m=TP.KR+TP.DM;if(k.x>D[0]-m&&k.x<D[0]+D[2]+m&&k.y>D[1]-m&&k.y<D[1]+D[3]+m){co.door.open=true;k.used=true;return 'open'}}
+ for(const R of solids(co)){const h=circRect(k.x,k.y,TP.KR,R);if(h){k.x+=h.nx*h.p;k.y+=h.ny*h.p;const vn=k.vx*h.nx+k.vy*h.ny;if(vn<0){k.vx-=1.5*vn*h.nx;k.vy-=1.5*vn*h.ny}}}
+ if(!k.held&&co.holes.some(h=>inRect(k.x,k.y,h))){k.fall=1;return 'kfall'}
+}
+/* one 1/60 s step. ix,iy: stick, length up to 1 */
+function stepTop(b,co,ix,iy){
+ if(b.fall)return;
+ const f=TP.F/b.M;b.vx=(b.vx+ix*f)*TP.FR;b.vy=(b.vy+iy*f)*TP.FR;
+ const sp=Math.hypot(b.vx,b.vy),im=Math.hypot(ix,iy);
+ // the front turns toward where the stick points (or where it is rolling when the stick is let go)
+ const want=im>.3?Math.atan2(ix,-iy):sp>.25?Math.atan2(b.vx,-b.vy):null;
+ if(want!==null){
+  let d=want-b.a;d=Math.atan2(Math.sin(d),Math.cos(d));
+  const na=b.a+Math.max(-TP.TURN,Math.min(TP.TURN,d))*Math.min(1,Math.max(im,sp/1.2));
+  const o0=overlap(b,co,b.a),t={...b,a:na};collideBody(t,co);
+  if(overlap(t,co,na)<=o0+.05&&Math.hypot(t.x-b.x,t.y-b.y)<1.5){b.a=na;b.x=t.x;b.y=t.y}
+ }
+ for(let s=0;s<TP.SUB;s++){b.x+=b.vx/TP.SUB;b.y+=b.vy/TP.SUB;collideBody(b,co)}
+ b.roll+=Math.hypot(b.vx,b.vy);
+ if(!supported(b,co)){b.fall=1;b.vx*=.3;b.vy*=.3}
+}
+/*TOP-PHYS-END*/
+const SPH=TP;
 
 /* ---------- save ---------- */
 let save={un:1,best:[]};
@@ -737,35 +752,35 @@ function draw(){
  if(mode==='end'){box(10,36,140,76);txt('ぜんステージ',cx,52,Y,10,'center');txt('クリア！',cx,66,Y,10,'center');txt(`スコア ${score}`,cx,82,W,8,'center');if(clrT>45&&(frame>>4)&1)txt('タップで タイトルへ',cx,98,W,7,'center')}
 }
 
-/* ---------- drawing screen + side-view test course ---------- */
-const COURSE=makeCourse();
-let shape=newShape(),drawPtr=null,inkOut=false,SB=null,sideCp=null,sideT=0,sideFalls=0,sideRes=null,wasGround=false;
+/* ---------- drawing screen + top-down test course ---------- */
+let COURSE=makeTopCourse();
+let shape=newShape(),drawPtr=null,inkOut=false,TB=null,KEY=null,sideCp=null,sideT=0,sideFalls=0,sideRes=null;
 const scam={x:0,y:0};
 const opts=()=>[{test:true},...Array.from({length:Math.min(save.un,LV.length)},(_,i)=>({i}))];
 function enterDraw(){mode='draw';drawPtr=null;shape.last=null;K.clear()}
 function redoShape(){shape=newShape();inkOut=false;S.sel()}
 function startSide(){
- shape.last=null;drawPtr=null;
- SB=makeBody(shape.pts,0,0);sideCp=COURSE.cps[0];sideT=0;sideFalls=0;spawnSide();
- const c=bodyCenter(SB);scam.x=c.x-VW*.4;scam.y=c.y-VH*.55;mode='side';S.sel();
+ shape.last=null;drawPtr=null;COURSE=makeTopCourse();
+ TB=makeTopBody(shape.pts,0,0);KEY=makeKey(COURSE);sideCp=COURSE.cps[0];sideT=0;sideFalls=0;spawnSide();
+ scam.y=camY();mode='side';S.sel();
 }
-function spawnSide(){SB.a=0;placeBody(SB,sideCp.x,sideCp.y-SB.ext-1);wasGround=false}
+function spawnSide(){Object.assign(TB,{x:sideCp.x,y:sideCp.y,vx:0,vy:0,a:0,fall:0})}
+const camY=()=>clamp(TB.y-VH*.62,-HB,COURSE.H-VH);
 function stepSide(){
  sideT++;
- stepBody(SB,COURSE,clamp(tilt.x,-1,1));
- if(SB.ground&&!wasGround&&Math.abs(SB.vy)>.6)S.bump();
- wasGround=SB.ground;
- const c=bodyCenter(SB);
- for(const q of COURSE.cps)if(c.x>q.x&&q.x>sideCp.x&&c.y<q.y){sideCp=q;S.cp()}
- if(c.y>COURSE.killY){sideFalls++;S.fall();spawnSide();return}
- if(c.x>=COURSE.goalX){
+ if(TB.fall){if(TB.fall===1)S.fall();if(++TB.fall>32){sideFalls++;spawnSide()}}
+ else{let ix=tilt.x,iy=tilt.y;const m=Math.hypot(ix,iy);if(m>1){ix/=m;iy/=m}stepTop(TB,COURSE,ix,iy)}
+ const ev=stepKey(KEY,TB,COURSE);
+ if(ev==='open')S.cp();else if(ev==='kfall')S.fall();
+ if(!TB.fall)for(const q of COURSE.cps)if(q.y<sideCp.y&&TB.y<q.y-4){sideCp=q;S.cp()}
+ if(!TB.fall&&inRect(TB.x,TB.y,COURSE.goal)){
   mode='sideclear';clrT=0;const sec=sideT/60;sideRes={sec,falls:sideFalls,ink:Math.round(shape.ink/SPH.INK*100)};
   if(!save.tb||sec<save.tb)save.tb=+sec.toFixed(2);store();S.clear();
  }
- const tx=c.x-VW*.4+SB.vx*10,ty=c.y-VH*.55;scam.x+=(tx-scam.x)*.12;scam.y+=(ty-scam.y)*.12;
+ scam.y+=(camY()-scam.y)*.12;
 }
 /* where the big character sits on the drawing screen */
-function drawGeo(){const top=50,bot=VH-34,cy=Math.round((top+bot)/2),ds=Math.min((VW/2-6)/(SPH.RMAX+SPH.RS),((bot-top)/2)/(SPH.RMAX+SPH.RS));return {cx:VW/2,cy,ds}}
+function drawGeo(){const top=68,bot=VH-34,cy=Math.round((top+bot)/2),ds=Math.min((VW/2-6)/(SPH.RMAX+SPH.RS),((bot-top)/2)/(SPH.RMAX+SPH.RS));return {cx:VW/2,cy,ds}}
 function drawAt(e){
  const r=cv.getBoundingClientRect(),g=drawGeo();
  const lx=(e.clientX-r.left)/r.width*VW,ly=(e.clientY-r.top)/r.height*VH;
@@ -781,7 +796,7 @@ function strokePath(pts,map,w,col){
  if(pts.length===1){const [x,y]=map(pts[0]);X.beginPath();X.arc(x,y,w/2,0,7);X.fill();return}
  X.beginPath();pts.forEach((p,i)=>{const [x,y]=map(p);i?X.lineTo(x,y):X.moveTo(x,y)});X.stroke();
 }
-/* the character, rotated: body shading stays lit from the top left, the face turns */
+/* the character, turned by a: body shading stays lit from the top left, the face turns */
 function drawChar(cx,cy,s,a){
  const r=SPH.R*s,x0=Math.floor(cx-r-1),x1=Math.ceil(cx+r),y0=Math.floor(cy-r-1),y1=Math.ceil(cy+r),ow=Math.min(.8,(1.3/r)*2);
  for(let py=y0;py<=y1;py++)for(let qx=x0;qx<=x1;qx++){const u=(qx+.5-cx)/r,v=(py+.5-cy)/r,dd=u*u+v*v;if(dd>1)continue;px(qx,py,dd>1-ow?C.bO:(u+v<-.6?C.bL:(u+v>.55?C.bD:C.b)))}
@@ -790,42 +805,56 @@ function drawChar(cx,cy,s,a){
  dot(-2.5,-1.5,C.bO,q,q*2);dot(1.5,-1.5,C.bO,q,q*2);dot(-3.6,1.6,C.cheek);dot(2.6,1.6,C.cheek);
  dot(0,-SPH.R-.6,C.bO,q,q*2);dot(1.4,-SPH.R-1.6,C.leaf,q*2,q);dot(-1.6,-SPH.R-1,C.leaf,q*2,q);
 }
-function polyPath(poly,map){X.beginPath();poly.forEach((p,i)=>{const [x,y]=map(p);i?X.lineTo(x,y):X.moveTo(x,y)});X.closePath()}
-function drawCourseShapes(map,lw){
- {const [px0,py0]=map([COURSE.pit[0],COURSE.pit[1]]),[px1,py1]=map([COURSE.pit[2],COURSE.pit[3]]);X.fillStyle=C.hole;X.fillRect(px0,py0+3,px1-px0,py1-py0)}
- for(const poly of COURSE.polys){polyPath(poly,map);X.fillStyle='#e9b872';X.fill()}
- X.lineCap='round';
- for(const s of COURSE.segs){const steep=Math.abs(s.by-s.ay)>Math.abs(s.bx-s.ax)*2;const [ax,ay]=map([s.ax,s.ay]),[bx,by]=map([s.bx,s.by]);X.strokeStyle=steep?C.wFace:C.tuft;X.lineWidth=steep?lw*.7:lw;X.beginPath();X.moveTo(ax,ay);X.lineTo(bx,by);X.stroke()}
+function drawKey(x,y,s){
+ const r=SPH.KR*s;if(r<.6)return;
+ X.fillStyle=C.starO;X.beginPath();X.arc(x,y,r+.8,0,7);X.fill();
+ X.fillStyle=C.star;X.beginPath();X.arc(x,y,r,0,7);X.fill();
+ X.fillStyle=C.starO;X.fillRect(Math.round(x-.5*s),Math.round(y-1.5*s),Math.max(1,Math.round(s)),Math.max(1,Math.round(3*s)));
+}
+/* the whole course; map turns world points into screen points, k scales line widths */
+function drawCourse(map,k,detail){
+ const R=(r,col)=>{const [a,b]=map([r[0],r[1]]),[c,d]=map([r[0]+r[2],r[1]+r[3]]);X.fillStyle=col;X.fillRect(Math.min(a,c),Math.min(b,d),Math.abs(c-a),Math.abs(d-b))};
+ R([0,0,COURSE.W,COURSE.H],C.fl);
+ if(detail)for(let y=0;y<COURSE.H;y+=16)for(let x=(y/16&1)*16;x<COURSE.W;x+=32)R([x,y,16,16],C.fl2);
+ {const g=COURSE.goal;for(let j=0;j*8<g[3];j++)for(let i=0;i*8<g[2];i++)R([g[0]+i*8,g[1]+j*8,Math.min(8,g[2]-i*8),Math.min(8,g[3]-j*8)],(i+j)&1?C.gA:C.gB)}
+ for(const h of COURSE.holes){R(h,C.hole);if(detail)R([h[0],h[1],h[2],2],C.cliffT)}
+ for(const w of COURSE.walls){R(w,C.wTop);if(detail){R([w[0],w[1]+w[3]-3,w[2],3],C.wFace);R([w[0],w[1],w[2],1],C.wLine)}}
+ if(!COURSE.door.open){const d=COURSE.door.r;R(d,C.wFace);if(detail){R([d[0],d[1],d[2],1],C.wDark);const [x,y]=map([d[0]+d[2]/2,d[1]+d[3]/2]);px(Math.round(x-2),Math.round(y-3),C.star,4,4);px(Math.round(x-1),Math.round(y),C.star,2,3);px(Math.round(x-1),Math.round(y-2),C.wDark,2,2)}}
+ if(KEY&&detail&&!KEY.used){const [x,y]=map([KEY.x,KEY.y]);drawKey(x,y,KEY.fall?Math.max(0,1-KEY.fall/30):1)}
+ else if(!detail){const [x,y]=map([COURSE.key.x0,COURSE.key.y0]);X.fillStyle=C.star;X.beginPath();X.arc(x,y,1.6,0,7);X.fill()}
 }
 function drawDraw(){
  px(0,0,C.sky,VW,VH);
  txt('かたちを かこう',4,7,C.ink,8);
- const left=1-shape.ink/SPH.INK,bw=70;px(VW-bw-4,3,C.ink,bw,8);px(VW-bw-3,4,left<.2?C.heart:C.bum,Math.round((bw-2)*left),6);
+ const left=1-shape.ink/SPH.INK,bw=60;px(VW-bw-4,3,C.ink,bw,8);px(VW-bw-3,4,left<.2?C.heart:C.bum,Math.round((bw-2)*left),6);
  txt('インク',VW-bw-6,7,C.ink,6,'right');
- // course preview so the player can plan
- const mx0=-10,mx1=COURSE.goalX+40,my0=40,my1=COURSE.zones.floor+30,mw=VW-8,mh=30,ms=Math.min(mw/(mx1-mx0),mh/(my1-my0));
- px(4,15,'#bfe3f2',mw,mh+2);
- X.save();X.beginPath();X.rect(4,15,mw,mh+2);X.clip();drawCourseShapes(p=>[4+(p[0]-mx0)*ms,16+(p[1]-my0)*ms],1.2);X.restore();
- for(const g of COURSE.signs)txt(g.t,4+(g.x-mx0)*ms,16+(g.y-my0)*ms-2,C.ink,5,'center');
- const g=drawGeo();
- X.save();X.setLineDash([2,3]);X.strokeStyle='rgba(34,34,59,.35)';X.lineWidth=1;X.beginPath();X.arc(g.cx,g.cy,SPH.RMAX*g.ds,0,7);X.stroke();X.restore();
+ txt('おもさ ×'+(1+shape.pts.length*SPH.MS).toFixed(2),VW-4,15,C.sub,6,'right');
+ // the course turned on its side: start at the left, goal at the right
+ const ms=(VW-8)/COURSE.H,map=p=>[4+(COURSE.H-p[1])*ms,20+p[0]*ms];
+ X.save();X.beginPath();X.rect(4,20,VW-8,COURSE.W*ms);X.clip();drawCourse(map,ms,false);X.restore();
+ for(const g of COURSE.signs){const [x]=map([g.x,g.y]);txt(g.t,x,57,C.ink,5,'center')}
+ const g=drawGeo(),gw=COURSE.gate/2*g.ds;
+ X.save();X.setLineDash([2,3]);X.strokeStyle='rgba(34,34,59,.35)';X.lineWidth=1;X.beginPath();X.arc(g.cx,g.cy,SPH.RMAX*g.ds,0,7);X.stroke();
+ X.strokeStyle='rgba(230,57,70,.55)';X.beginPath();X.moveTo(g.cx-gw,g.cy-SPH.RMAX*g.ds);X.lineTo(g.cx-gw,g.cy+SPH.RMAX*g.ds);X.moveTo(g.cx+gw,g.cy-SPH.RMAX*g.ds);X.lineTo(g.cx+gw,g.cy+SPH.RMAX*g.ds);X.stroke();X.restore();
+ txt('もんの はば',g.cx+gw+2,g.cy+SPH.RMAX*g.ds-2,C.heart,5);
+ txt('▲ まえ',g.cx,g.cy-SPH.RMAX*g.ds-3,C.ink,6,'center');
  for(const st of shape.strokes)strokePath(st,p=>[g.cx+p.x*g.ds,g.cy+p.y*g.ds],SPH.RS*2*g.ds,C.bum);
  drawChar(g.cx,g.cy,g.ds,0);
- if(!shape.pts.length)txt('キャラのまわりを なぞってね',VW/2,g.cy+SPH.RMAX*g.ds+8,C.ink,7,'center');
- else if(inkOut)txt('インクが なくなった',VW/2,g.cy+SPH.RMAX*g.ds+8,C.heart,7,'center');
+ if(!shape.pts.length)txt('キャラのまわりを なぞってね',VW/2,g.cy+SPH.RMAX*g.ds+9,C.ink,7,'center');
+ else if(inkOut)txt('インクが なくなった',VW/2,g.cy+SPH.RMAX*g.ds+9,C.heart,7,'center');
 }
 function drawSide(){
- const ox=-scam.x,oy=-scam.y,map=p=>[p[0]+ox,p[1]+oy];
- px(0,0,C.sky,VW,VH);
- for(const [hx,hy,hw] of [[60,0,70],[260,6,90],[470,-4,80]]){const x=((hx+ox*.4)%420+420)%420-80;px(Math.round(x),Math.round(VH*.62+hy),'#a9d8ea',hw,VH)}
- drawCourseShapes(map,3);
- for(const g of COURSE.signs){const [x,y]=map([g.x,g.y]);txt(g.t,x,y,C.ink,7,'center')}
- for(const q of COURSE.cps){if(q===COURSE.cps[0])continue;const [x,y]=map([q.x,q.y]);px(Math.round(x),Math.round(y-14),C.pole,1,14);px(Math.round(x)+1,Math.round(y-14),sideCp===q||q.x<sideCp.x?C.flagOn:C.flag,6,4)}
- {const [x,y]=map([COURSE.goalX,COURSE.zones.top]);px(Math.round(x),Math.round(y-30),C.pole,1,30);for(let j=0;j<3;j++)for(let i=0;i<4;i++)px(Math.round(x)+1+i*3,Math.round(y-30)+j*3,((i+j+(frame>>4))&1)?C.gA:C.gB,3,3)}
- const c=bodyCenter(SB),ca=Math.cos(SB.a),sa=Math.sin(SB.a);
- for(const st of shape.strokes)strokePath(st,p=>[c.x+ox+p.x*ca-p.y*sa,c.y+oy+p.x*sa+p.y*ca],SPH.RS*2,C.bum);
- drawChar(c.x+ox,c.y+oy,1,SB.a);
+ const oy=-Math.round(scam.y),map=p=>[p[0],p[1]+oy];
+ px(0,0,C.hole,VW,VH);
+ drawCourse(map,1,true);
+ for(const g of COURSE.signs){const [x,y]=map([g.x,g.y]);txt(g.t,x,y,COURSE.holes.some(h=>inRect(g.x,g.y-3,h))?C.white:C.ink,7,'center')}
+ for(const q of COURSE.cps){if(q===COURSE.cps[0])continue;const [x,y]=map([q.x+30,q.y]);px(x,y-10,C.pole,1,12);px(x+1,y-10,q.y>=sideCp.y?C.flagOn:C.flag,5,3)}
+ const s=TB.fall?Math.max(.1,1-TB.fall/30):1,ca=Math.cos(TB.a)*s,sa=Math.sin(TB.a)*s,cx=TB.x,cy=TB.y+oy;
+ for(const st of shape.strokes)strokePath(st,p=>[cx+p.x*ca-p.y*sa,cy+p.x*sa+p.y*ca],SPH.RS*2*s,C.bum);
+ drawChar(cx,cy,s,TB.a);
+ if(KEY.held&&!KEY.used){const [x,y]=map([KEY.x,KEY.y]);drawKey(x,y,1)}
  px(0,0,C.hud,VW,HB);txt('テストコース',4,7,C.white,7);txt('ミス '+sideFalls,92,7,C.white,7);txt(fmt(sideT),157,7,C.white,8,'right');
+ if(!COURSE.door.open&&!KEY.used)txt(KEY.held?'かぎを はこんでる！':'',VW/2,HB+8,C.sub,6,'center');
 }
 
 /* ---------- loop: physics runs at a fixed 60 steps per second ---------- */
@@ -836,7 +865,7 @@ function loop(now){
  if(n===10)acc=0;
  draw();
  const mg=mode==='draw'?'draw':mode.startsWith('side')?'side':'';if(document.body.dataset.m!==mg)document.body.dataset.m=mg;
- if(!RM)scr.style.transform=mg==='side'?`rotate(${(tilt.x*SPH.TILT*35).toFixed(2)}deg)`:mg==='draw'?'none':`rotateX(${(-tilt.y*5).toFixed(2)}deg) rotateY(${(tilt.x*5).toFixed(2)}deg)`;
+ if(!RM)scr.style.transform=mg==='draw'?'none':`rotateX(${(-tilt.y*5).toFixed(2)}deg) rotateY(${(tilt.x*5).toFixed(2)}deg)`;
  const pl=mode==='pause'||mode==='sidepause'?'▶':mode==='draw'?'もどる':'II';if(bP.textContent!==pl)bP.textContent=pl;
  const sl=mute?'消音':'音';if(bS.textContent!==sl)bS.textContent=sl;
  requestAnimationFrame(loop);
@@ -845,7 +874,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){if(mode===
 if(document.fonts)document.fonts.load('8px "DotGothic16"').catch(()=>{});
 fit();
 requestAnimationFrame(loop);
-window.__mk={LV,get st(){return{mode,B,G,lives,score,SB,shape,sideT,sideFalls,sideRes}},begin,load,enterDraw,startSide,addDrawPoint,newShape,setShape:s=>{shape=s},COURSE,SPH};
+window.__mk={LV,get st(){return{mode,B,G,lives,score,tilt,padIn,TB,KEY,shape,sideT,sideFalls,sideRes,COURSE}},begin,load,enterDraw,startSide,addDrawPoint,newShape,setShape:s=>{shape=s},SPH};
 }
 </script>
 </body>

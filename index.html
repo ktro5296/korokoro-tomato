@@ -269,13 +269,16 @@ const STAGES=[
   holes:[[12,920,136,32],[12,580,136,320],[12,320,88,180],[52,40,96,240]],
   floors:[[68,740,24,160],[68,716,56,24],[100,580,24,160]],
   belts:[[68,740,24,160,-.04,0],[100,580,24,136,.04,0],[100,340,48,140,0,-.12,1]]},
+ // the boss arena: a square with a hole in each corner
+ {H:160,start:[80,134],boss:[80,78],
+  holes:[[12,12,26,26],[122,12,26,26],[12,122,26,26],[122,122,26,26]]},
 ];
 function makeLineCourse(i=0){
  const d=STAGES[i],W=160,H=d.H,ik=d.inkK||1;
  return {W,H,i,
   walls:[[0,0,12,H],[148,0,12,H],[0,0,W,12],[0,H-12,W,12],...(d.walls||[])],
   holes:d.holes||[],floors:d.floors||[],belts:d.belts||[],goal:d.goal,demo:d.demo,
-  start:{x:d.start[0],y:d.start[1]},inkK:ik,regenK:d.regenK||1,
+  start:{x:d.start[0],y:d.start[1]},inkK:ik,regenK:d.regenK||1,boss:d.boss?makeBoss(...d.boss):null,fx:[],
   lines:[],strokes:[],ink:LP.INK*ik,t:0,drew:false};
 }
 const inkMax=co=>LP.INK*co.inkK;
@@ -351,6 +354,61 @@ function stepBall(b,co,ix,iy){
  // settle the face upright when it stops, like the other stages
  if(Math.hypot(b.vx,b.vy)<.25){const th=b.roll/LP.R,tg=Math.round(th/(2*Math.PI))*2*Math.PI;b.roll+=(tg-th)*LP.R*.12}
  if(!supportedBall(b,co)){b.fall=1}
+}
+/* ---------- stage 6: the boss ----------
+   it turns slowly toward the ball; its front (the horn) knocks the ball away and its back carries a glowing weak spot.
+   attacks, each announced 1 s ahead: a straight charge (a drawn wall stops it and stuns it), and a shockwave around it */
+const BS={R:14,HP:160,TURN:.012,WARN:60,GAP:150,GAP2:85,CHARGE:3.4,WAVE:46,HOME:{x:80,y:78}};
+function makeBoss(x,y){return {x,y,a:Math.PI/2,hp:BS.HP,st:'idle',t:90,dir:0,inv:0,hurt:0,stun:0,wave:0,dead:0}}
+const bossFace=k=>({x:Math.cos(k.a),y:Math.sin(k.a)});
+function turnTo(k,ta,r){let d=ta-k.a;d=Math.atan2(Math.sin(d),Math.cos(d));k.a+=Math.max(-r,Math.min(r,d))}
+function bossBlocked(co,x,y){
+ for(const w of co.walls)if(circRect(x,y,BS.R,w))return 'wall';
+ for(const p of co.lines)if(!p.bridge&&Math.hypot(x-p.x,y-p.y)<BS.R+LP.LR)return p;
+ if(isHole(co,x,y))return 'hole';
+ return null;
+}
+function stepBoss(co,b,rnd=Math.random){
+ const k=co.boss,fx=co.fx;if(k.dead){k.dead++;return}
+ if(k.inv>0)k.inv--;if(k.hurt>0)k.hurt--;
+ const toB=Math.atan2(b.y-k.y,b.x-k.x),gap=k.hp<=BS.HP/2?BS.GAP2:BS.GAP;
+ if(k.st==='idle'){
+  if(k.stun>0)k.stun--;
+  else{
+   turnTo(k,toB,BS.TURN);
+   const hx=BS.HOME.x-k.x,hy=BS.HOME.y-k.y,hd=Math.hypot(hx,hy);if(hd>1){k.x+=hx/hd*.4;k.y+=hy/hd*.4}
+   if(--k.t<=0&&!b.fall){const near=Math.hypot(b.x-k.x,b.y-k.y)<BS.WAVE+30;k.st=rnd()<(near?.7:.3)?'warnWave':'warnCharge';k.t=BS.WARN;fx.push({k:'warn'})}
+  }
+ }else if(k.st==='warnCharge'){
+  // aims at the ball, then holds its aim for the last third of a second
+  if(k.t>20)turnTo(k,toB,.06);k.dir=k.a;
+  if(--k.t<=0){k.st='charge';k.t=80;fx.push({k:'charge'})}
+ }else if(k.st==='charge'){
+  let hit=null;const vx=Math.cos(k.dir)*BS.CHARGE/3,vy=Math.sin(k.dir)*BS.CHARGE/3;
+  for(let i=0;i<3&&!hit;i++){hit=bossBlocked(co,k.x+vx,k.y+vy);if(!hit){k.x+=vx;k.y+=vy}}
+  if(hit||--k.t<=0){k.st='idle';k.t=gap;
+   if(hit&&hit.s){hit.s.flash=14;k.stun=100;fx.push({k:'blocked'})}
+   else{k.stun=50;if(hit)fx.push({k:'bump'})}}
+ }else if(k.st==='warnWave'){
+  if(--k.t<=0){k.st='wave';k.wave=BS.R;k.waveHit=false;fx.push({k:'wave'})}
+ }else if(k.st==='wave'){
+  k.wave+=2.6;const d=Math.hypot(b.x-k.x,b.y-k.y);
+  if(!k.waveHit&&!b.fall&&d<k.wave+LP.R){k.waveHit=true;const nx=d>1e-6?(b.x-k.x)/d:0,ny=d>1e-6?(b.y-k.y)/d:1;b.vx=nx*4.2;b.vy=ny*4.2;fx.push({k:'hurtMe'})}
+  if(k.wave>=BS.WAVE){k.st='idle';k.t=gap}
+ }
+ // the ball touching the boss
+ if(b.fall)return;
+ const dx=b.x-k.x,dy=b.y-k.y,d=Math.hypot(dx,dy),m=LP.R+BS.R;
+ if(d>=m||d<1e-6)return;
+ const nx=dx/d,ny=dy/d;b.x=k.x+nx*m;b.y=k.y+ny*m;
+ const vi=-(b.vx*nx+b.vy*ny),f=bossFace(k),dot=nx*f.x+ny*f.y;
+ if(k.st==='charge'){b.vx=nx*4.2+Math.cos(k.dir)*2;b.vy=ny*4.2+Math.sin(k.dir)*2;fx.push({k:'hurtMe'});return}
+ // head on: the horn throws the ball back
+ if(dot>.45){const sp=Math.max(3.2,vi*1.4);b.vx=nx*sp;b.vy=ny*sp;if(vi>.2)fx.push({k:'guard'});return}
+ if(vi>0){b.vx+=1.6*vi*nx;b.vy+=1.6*vi*ny}
+ // damage grows with the speed of the hit, three times on the weak spot
+ if(vi>.3&&!k.inv){const weak=dot<-.7,v=Math.round(vi*10*(weak?3:1));k.hp=Math.max(0,k.hp-v);k.inv=12;k.hurt=10;
+  fx.push({k:'dmg',v,weak,x:k.x+nx*BS.R,y:k.y+ny*BS.R});if(k.hp<=0){k.dead=1;k.st='idle';fx.push({k:'down'})}}
 }
 /*LINE-PHYS-END*/
 
@@ -797,7 +855,7 @@ buildTune();COURSE=makeLineCourse(0);
 const scam={x:0,y:0},pens=new Map();
 const opts=()=>[{test:true}];
 function startSide(i=stageI){
- stageI=i;COURSE=makeLineCourse(i);pens.clear();sideCp=COURSE.start;BALL=makeBall(sideCp.x,sideCp.y);BALL.safe={x:sideCp.x,y:sideCp.y};sideT=0;sideFalls=0;shake=0;inkWarn=0;
+ stageI=i;COURSE=makeLineCourse(i);POPS=[];pens.clear();sideCp=COURSE.start;BALL=makeBall(sideCp.x,sideCp.y);BALL.safe={x:sideCp.x,y:sideCp.y};sideT=0;sideFalls=0;shake=0;inkWarn=0;
  scam.y=camY();mode='side';K.clear();S.sel();
 }
 function spawnSide(){const p=BALL.safe||sideCp;Object.assign(BALL,{x:p.x,y:p.y,vx:0,vy:0,fall:0});COURSE.ink=inkMax(COURSE)}
@@ -812,7 +870,21 @@ function safeSpot(b){
  const d=LP.R;for(let i=0;i<8;i++){const a=i*Math.PI/4;if(isHole(COURSE,b.x+Math.cos(a)*d,b.y+Math.sin(a)*d))return false}
  return !isHole(COURSE,b.x,b.y);
 }
-const camY=()=>clamp(BALL.y-VH*.62,-HB,COURSE.H-VH);
+// the boss arena sits still in the middle of the screen when it fits
+const camY=()=>COURSE.boss&&COURSE.H<=VH-HB-10?(COURSE.H-VH-HB-10)/2:clamp(BALL.y-VH*.62,-HB,COURSE.H-VH);
+let POPS=[];
+function bossFx(e){
+ const k=e.k;
+ if(k==='warn'){tone(880,.07,{v:.04});tone(880,.07,{at:.12,v:.04})}
+ else if(k==='charge'){tone(140,.3,{to:60,w:'sawtooth',v:.05});shake=4}
+ else if(k==='blocked'){tone(240,.12,{w:'triangle',v:.06});tone(160,.2,{at:.08,w:'triangle',v:.05});shake=8}
+ else if(k==='bump'){tone(90,.15,{v:.05});shake=5}
+ else if(k==='wave'){tone(220,.4,{to:40,v:.06});shake=6}
+ else if(k==='hurtMe'){tone(320,.15,{to:110,v:.05});shake=7}
+ else if(k==='guard'){tone(620,.05,{w:'triangle',v:.04});shake=3}
+ else if(k==='dmg'){tone(e.weak?1100:650,.1,{to:e.weak?1800:380,v:.06});shake=e.weak?8:4;POPS.push({x:e.x,y:e.y,v:e.v,weak:e.weak,t:0})}
+ else if(k==='down'){tone(520,.9,{to:50,v:.07});shake=8}
+}
 function stepSide(){
  sideT++;
  if(padIn||K.size)stickUsed=true;
@@ -823,7 +895,9 @@ function stepSide(){
  if(BALL.hit){shake=Math.min(8,4+BALL.hit*2);tone(160+BALL.hit*60,.05,{w:'triangle',v:.05});BALL.hit=0}
  if(shake>0)shake--;if(inkWarn>0)inkWarn--;
  for(const st of COURSE.strokes)if(st.flash)st.flash--;
- if(!BALL.fall&&inRect(BALL.x,BALL.y,COURSE.goal)){
+ if(COURSE.boss){stepBoss(COURSE,BALL);for(const e of COURSE.fx)bossFx(e);COURSE.fx.length=0}
+ for(const q of POPS)q.t++;POPS=POPS.filter(q=>q.t<55);
+ if(COURSE.boss?COURSE.boss.dead>90:!BALL.fall&&inRect(BALL.x,BALL.y,COURSE.goal)){
   mode='sideclear';clrT=0;pens.clear();const sec=sideT/60;save.lb=save.lb||[];const best=!save.lb[stageI]||sec<save.lb[stageI];
   sideRes={sec,falls:sideFalls,i:stageI,best};if(best)save.lb[stageI]=+sec.toFixed(2);store();S.clear();
   bNext.textContent=stageI+1<STAGES.length?'次へ':'おわり';
@@ -858,6 +932,27 @@ function drawDemo(pts,oy){
   fx=ax+(bx-ax)*u;fy=ay+(by-ay)*u;d-=l;if(d<=0)break}
  if((frame%(T+50))<T+40)fingerIcon(fx,fy+oy);
 }
+function drawBoss(oy){
+ const k=COURSE.boss,x=k.x,y=k.y+oy,blink=(frame>>2)&1;
+ // the warnings, a second ahead of each attack
+ if(k.st==='warnCharge'&&blink){X.save();X.translate(x,y);X.rotate(k.a);X.globalAlpha=.35;X.fillStyle=C.heart;X.fillRect(0,-BS.R,220,BS.R*2);X.restore()}
+ if(k.st==='warnWave'&&blink){X.strokeStyle=C.heart;X.lineWidth=2;X.setLineDash([4,3]);X.beginPath();X.arc(x,y,BS.WAVE,0,7);X.stroke();X.setLineDash([])}
+ if(k.st==='wave'){X.globalAlpha=1-.6*k.wave/BS.WAVE;X.strokeStyle=C.white;X.lineWidth=4;X.beginPath();X.arc(x,y,k.wave,0,7);X.stroke();X.globalAlpha=1}
+ if(k.dead&&((frame&2)||k.dead>60))return;
+ const sc=k.dead?1-k.dead/90:1,circ=(cx,cy,r,col)=>{X.fillStyle=col;X.beginPath();X.arc(cx,cy,r,0,7);X.fill()};
+ X.save();X.translate(x,y);X.rotate(k.a);X.scale(sc,sc);
+ // horn in front
+ X.fillStyle=C.ink;X.beginPath();X.moveTo(BS.R+8,0);X.lineTo(BS.R-4,-7);X.lineTo(BS.R-4,7);X.fill();
+ X.fillStyle=C.white;X.beginPath();X.moveTo(BS.R+6,0);X.lineTo(BS.R-3,-5);X.lineTo(BS.R-3,5);X.fill();
+ circ(0,0,BS.R+1,C.ink);circ(0,0,BS.R,k.hurt&&(frame&1)?C.white:'#8a5cc7');circ(-2,0,BS.R-4,k.hurt&&(frame&1)?C.white:'#9d6fd8');
+ // eyes look forward; dizzy eyes while stunned
+ for(const e of [-5,5]){circ(BS.R*.45,e,3,C.white);if(k.stun>0&&k.st==='idle'){X.strokeStyle=C.ink;X.lineWidth=1;X.beginPath();X.moveTo(BS.R*.45-2,e-2);X.lineTo(BS.R*.45+2,e+2);X.moveTo(BS.R*.45+2,e-2);X.lineTo(BS.R*.45-2,e+2);X.stroke()}else circ(BS.R*.45+1.2,e,1.6,C.ink)}
+ // glowing weak spot on the back
+ const g=.5+.5*Math.sin(frame*.2);X.globalAlpha=.35+.35*g;circ(-BS.R*.72,0,6.5,C.star);X.globalAlpha=1;circ(-BS.R*.72,0,4,C.star);circ(-BS.R*.72-1,-1,1.8,C.white);
+ X.restore();
+ if(k.stun>0&&k.st==='idle')for(let i=0;i<3;i++){const a=frame*.12+i*2.1;txt('★',x+Math.cos(a)*11,y-BS.R-5+Math.sin(a)*3,C.star,6,'center')}
+ if((k.st==='warnCharge'||k.st==='warnWave')&&blink)txt('!',x,y-BS.R-10,C.heart,14,'center');
+}
 function drawSide(){
  const oy=-Math.round(scam.y),R=(r,col)=>px(r[0],r[1]+oy,col,r[2],r[3]);
  px(0,0,C.hole,VW,VH);
@@ -870,7 +965,7 @@ function drawSide(){
  for(const h of COURSE.holes)for(let x=h[0];x<h[0]+h[2];x+=2)if(!isHole(COURSE,x,h[1]-1))R([x,h[1],2,3],C.cliff);
  for(const z of COURSE.belts){const ux=Math.sign(z[4]),uy=Math.sign(z[5]),ph=Math.floor(frame*(Math.abs(z[4])+Math.abs(z[5]))*12)%16,ch=ux>0?'→':ux<0?'←':uy<0?'↑':'↓';
   for(let j=8;j<z[3];j+=16)for(let i=8;i<z[2];i+=16){const x=z[0]+i+ux*(ph-8),y=z[1]+j+uy*(ph-8);if(x<z[0]+3||x>z[0]+z[2]-3||y<z[1]+4||y>z[1]+z[3]-3)continue;txt(ch,x,y+oy,C.arrow,7,'center')}}
- {const g=COURSE.goal;for(let j=0;j*8<g[3];j++)for(let i=0;i*8<g[2];i++)R([g[0]+i*8,g[1]+j*8,Math.min(8,g[2]-i*8),Math.min(8,g[3]-j*8)],(i+j)&1?C.gA:C.gB)}
+ if(COURSE.goal){const g=COURSE.goal;for(let j=0;j*8<g[3];j++)for(let i=0;i*8<g[2];i++)R([g[0]+i*8,g[1]+j*8,Math.min(8,g[2]-i*8),Math.min(8,g[3]-j*8)],(i+j)&1?C.gA:C.gB)}
  for(const w of COURSE.walls){R(w,C.wTop);R([w[0],w[1]+w[3]-3,w[2],3],C.wFace)}
  // drawn lines: bridges are planks, walls are blue; both fade out at the end of their life
  X.lineCap='round';X.lineJoin='round';
@@ -882,9 +977,13 @@ function drawSide(){
   if(a.bridge){X.strokeStyle=C.wFace;X.lineWidth=LP.LR*2+3;X.beginPath();X.moveTo(a.x,a.y+oy);X.lineTo(b.x,b.y+oy);X.stroke();X.strokeStyle=C.cliffT;X.lineWidth=LP.LR*2+1;X.beginPath();X.moveTo(a.x,a.y+oy);X.lineTo(b.x,b.y+oy);X.stroke()}
   else{X.strokeStyle=C.bum;X.lineWidth=LP.LR*2;X.beginPath();X.moveTo(a.x,a.y+oy);X.lineTo(b.x,b.y+oy);X.stroke()}}}
  if(COURSE.demo&&!COURSE.drew)drawDemo(COURSE.demo,oy);
+ if(COURSE.boss)drawBoss(oy);
  const s=BALL.fall?Math.max(0,1-BALL.fall/FALLT):1;drawBall(BALL.x,BALL.y+oy+(BALL.fall?Math.min(6,BALL.fall/5):0),s*LP.R/6,BALL.fx,BALL.fy,0,BALL.roll/LP.R);
+ for(const q of POPS){const sz=q.weak?18:13,y=q.y+oy-8-q.t*.4,t=String(q.v);X.globalAlpha=q.t>40?(55-q.t)/15:1;
+  for(const [ox,oy2] of [[-1,0],[1,0],[0,-1],[0,1],[1,1]])txt(t,q.x+ox,y+oy2,C.ink,sz,'center');txt(t,q.x,y,q.weak?C.star:C.white,sz,'center');X.globalAlpha=1}
  X.setTransform(2,0,0,2,0,0);
  px(0,0,C.hud,VW,HB);txt(`${COURSE.i+1}/${STAGES.length}`,4,7,C.white,7);
+ if(COURSE.boss){const k=COURSE.boss,w=Math.round(142*k.hp/BS.HP);px(8,HB+2,C.ink,144,7);px(9,HB+3,k.hurt&&(frame&2)?C.white:k.hp<=BS.HP/2?C.heart:'#a66be0',w,5)}
  const bw=50,bx=64,left=COURSE.ink/inkMax(COURSE);txt('インク',bx-2,7,C.white,6,'right');const low=inkWarn>0||COURSE.ink<LP.SPACE*3,on=(frame>>3)&1;px(bx,3,low&&on?C.heart:C.ink,bw,8);px(bx+1,4,low?(on?C.white:C.heart):C.bum,Math.max(low?1:0,Math.round((bw-2)*left)),6);
  txt(fmt(sideT),157,7,C.white,8,'right');
 }

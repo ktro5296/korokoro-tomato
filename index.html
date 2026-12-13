@@ -226,7 +226,7 @@ const LV=[
 
 /*LINE-PHYS-START*/
 /* top-down ball physics with lines drawn on the board: lines on the floor are walls, lines over a hole are bridges */
-const LP={R:8,F:.09,FR:.965,E:.25,LR:2,SPACE:2.5,INK:80,REGEN:.4,LIFE:180,BRW:8,TURN:.2,ENDS:4};
+const LP={R:8,F:.09,FR:.965,E:.25,LR:2,SPACE:2.5,INK:80,REGEN:.4,LIFE:180,BRW:8,TURN:.2,ENDS:4,IDLE:.15,BRAKE:.93,RBRAKE:.94,VMAX:2.4};
 const inRect=(x,y,r)=>x>=r[0]&&x<=r[0]+r[2]&&y>=r[1]&&y<=r[1]+r[3];
 function makeLineCourse(o={}){
  const W=160,H=900,belt=o.belt??.12;
@@ -235,14 +235,14 @@ function makeLineCourse(o={}){
   // void first, then floor pieces laid back over it
   holes:[[12,720,136,o.hole||34],[12,470,136,210],[12,330,88,90],[52,120,96,170]],
   floors:[[68,600,o.path||24,80],[68,580,56,o.path||24],[124-(o.path||24),470,o.path||24,134]],
-  belts:[[100,300,48,120,0,-belt],[68,600,24,80,-(o.wind??.04),0],[100,470,24,110,(o.wind??.04),0]],
+  belts:[[100,300,48,120,0,-belt,1],[68,600,24,80,-(o.wind??.04),0],[100,470,24,110,(o.wind??.04),0]],
   goal:[12,60,40,50],
   cps:[{x:80,y:860},{x:80,y:700},{x:80,y:445},{x:32,y:270}],
   signs:[{x:80,y:741,t:'あな'},{x:40,y:640,t:'がけの ほそみち'},{x:60,y:376,t:'きゅうカーブ'}],
   lines:[],strokes:[],ink:LP.INK,t:0};
 }
 const isHole=(co,x,y)=>co.holes.some(h=>inRect(x,y,h))&&!co.floors.some(f=>inRect(x,y,f));
-function makeBall(x,y){return {x,y,vx:0,vy:0,a:0,roll:0,fall:0}}
+function makeBall(x,y){return {x,y,vx:0,vy:0,a:0,roll:0,fall:0,fx:0,fy:-1}}
 function circRect(cx,cy,r,R){
  const qx=Math.max(R[0],Math.min(cx,R[0]+R[2])),qy=Math.max(R[1],Math.min(cy,R[1]+R[3]));
  const dx=cx-qx,dy=cy-qy,d=Math.hypot(dx,dy);
@@ -280,9 +280,20 @@ function supportedBall(b,co){
 function stepBall(b,co,ix,iy){
  ageLines(co);
  if(b.fall)return;
- let fx=0,fy=0;for(const z of co.belts)if(inRect(b.x,b.y,z)){fx+=z[4];fy+=z[5]}
+ let fx=0,fy=0,slip=false;for(const z of co.belts)if(inRect(b.x,b.y,z)){fx+=z[4];fy+=z[5];if(z[6])slip=true}
  b.vx=(b.vx+ix*LP.F+fx)*LP.FR;b.vy=(b.vy+iy*LP.F+fy)*LP.FR;
+ // easier stopping: let go of the stick and the ball brakes, push against the roll and it brakes harder
+ // the speed belt is slippery, so none of this works on it
+ const im=Math.hypot(ix,iy);let v0=Math.hypot(b.vx,b.vy);
+ if(!slip&&v0>0){
+  let k=1;
+  if(im<LP.IDLE)k=LP.BRAKE;
+  else if((b.vx*ix+b.vy*iy)/(v0*im)<-.3)k=LP.RBRAKE;
+  const cap=LP.VMAX*(.35+.65*Math.min(1,im));if(v0*k>cap)k=Math.min(k,Math.max(cap/v0,.95));
+  b.vx*=k;b.vy*=k;
+ }
  const sp=Math.hypot(b.vx,b.vy);
+ if(sp>.15){b.fx=b.vx/sp;b.fy=b.vy/sp}
  if(sp>.2){let d=Math.atan2(b.vx,-b.vy)-b.a;d=Math.atan2(Math.sin(d),Math.cos(d));b.a+=Math.max(-LP.TURN,Math.min(LP.TURN,d))}
  const n=3;
  for(let s=0;s<n;s++){
@@ -297,6 +308,8 @@ function stepBall(b,co,ix,iy){
   }
  }
  b.roll+=Math.hypot(b.vx,b.vy);
+ // settle the face upright when it stops, like the other stages
+ if(Math.hypot(b.vx,b.vy)<.25){const th=b.roll/LP.R,tg=Math.round(th/(2*Math.PI))*2*Math.PI;b.roll+=(tg-th)*LP.R*.12}
  if(!supportedBall(b,co)){b.fall=1}
 }
 /*LINE-PHYS-END*/
@@ -742,15 +755,6 @@ function penDown(e){if(mode!=='side')return;try{cv.setPointerCapture(e.pointerId
 cv.addEventListener('pointermove',e=>{if(mode!=='side'||!pens.has(e.pointerId))return;const list=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const ev of (list.length?list:[e]))penAt(ev)});
 const penUp=e=>{pens.delete(e.pointerId)};
 cv.addEventListener('pointerup',penUp);cv.addEventListener('pointercancel',penUp);
-/* the ball, turned by a: body shading stays lit from the top left, the face turns */
-function drawChar(cx,cy,s,a){
- const r=LP.R*s,x0=Math.floor(cx-r-1),x1=Math.ceil(cx+r),y0=Math.floor(cy-r-1),y1=Math.ceil(cy+r),ow=Math.min(.8,(1.3/r)*2);
- for(let py=y0;py<=y1;py++)for(let qx=x0;qx<=x1;qx++){const u=(qx+.5-cx)/r,v=(py+.5-cy)/r,dd=u*u+v*v;if(dd>1)continue;px(qx,py,dd>1-ow?C.bO:(u+v<-.6?C.bL:(u+v>.55?C.bD:C.b)))}
- const ca=Math.cos(a),sa=Math.sin(a),P2=(lx,ly)=>[cx+(lx*ca-ly*sa)*s,cy+(lx*sa+ly*ca)*s],q=Math.max(1,Math.round(s));
- const dot=(lx,ly,c,w=q,h=q)=>{const [x,y]=P2(lx,ly);px(Math.round(x-w/2),Math.round(y-h/2),c,w,h)};
- dot(-2.5,-1.5,C.bO,q,q*2);dot(1.5,-1.5,C.bO,q,q*2);dot(-3.6,1.6,C.cheek);dot(2.6,1.6,C.cheek);
- dot(0,-LP.R-.6,C.bO,q,q*2);dot(1.4,-LP.R-1.6,C.leaf,q*2,q);dot(-1.6,-LP.R-1,C.leaf,q*2,q);
-}
 function drawSide(){
  const oy=-Math.round(scam.y),R=(r,col)=>px(r[0],r[1]+oy,col,r[2],r[3]);
  px(0,0,C.hole,VW,VH);
@@ -772,7 +776,7 @@ function drawSide(){
   if(a.bridge){X.strokeStyle=C.wFace;X.lineWidth=LP.LR*2+3;X.beginPath();X.moveTo(a.x,a.y+oy);X.lineTo(b.x,b.y+oy);X.stroke();X.strokeStyle=C.cliffT;X.lineWidth=LP.LR*2+1;X.beginPath();X.moveTo(a.x,a.y+oy);X.lineTo(b.x,b.y+oy);X.stroke()}
   else{X.strokeStyle=C.bum;X.lineWidth=LP.LR*2;X.beginPath();X.moveTo(a.x,a.y+oy);X.lineTo(b.x,b.y+oy);X.stroke()}}}
  X.globalAlpha=1;
- const s=BALL.fall?Math.max(.1,1-BALL.fall/30):1;drawChar(BALL.x,BALL.y+oy,s,BALL.a);
+ const s=BALL.fall?Math.max(0,1-BALL.fall/30):1;drawBall(BALL.x,BALL.y+oy+(BALL.fall?Math.min(6,BALL.fall/5):0),s*LP.R/6,BALL.fx,BALL.fy,0,BALL.roll/LP.R);
  px(0,0,C.hud,VW,HB);txt('ミス '+sideFalls,4,7,C.white,7);
  const bw=50,bx=64,left=COURSE.ink/LP.INK;txt('インク',bx-2,7,C.white,6,'right');px(bx,3,C.ink,bw,8);px(bx+1,4,left<.2?C.heart:C.bum,Math.round((bw-2)*left),6);
  txt(fmt(sideT),157,7,C.white,8,'right');

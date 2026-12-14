@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>（仮）ころころトマト</title>
 <meta name="claude:search" content="スマホの縦画面向けのオリジナルの転がしアクション。左下のスティックでトマトを転がし、別の指で画面をなぞってマヨネーズの線を描く。線は壁や橋になる。キッチンを舞台にした6ステージとミキサーのボス戦。">
-<meta name="theme-color" content="#22223b">
+<meta name="theme-color" content="#c8935a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -693,7 +693,7 @@ function step(){
 
 /* ---------- drawing ---------- */
 const C={
- ink:'#22223b',white:'#ffffff',sub:'#3d405b',
+ ink:'#5a3a28',white:'#ffffff',sub:'#8a6a4e',
  fl:'#fdf0c4',fl2:'#f1d88e',tuft:'#8fd16a',
  wTop:'#f4a259',wLine:'#c8723a',wFace:'#8a4b2a',wDark:'#5c2e17',
  hole:'#1b1838',cliff:'#7a5232',cliffT:'#a87444',twk:'#8a7dff',
@@ -706,7 +706,7 @@ const C={
  bum:'#3a86ff',bumO:'#14306b',bumL:'#bde0ff',flash:'#ff5fa2',
  bugO:'#2b1640',bug:'#9b5de5',bugL:'#ffffff',
  flag:'#e63946',flagOn:'#2ec4b6',pole:'#3b2a1a',
- hud:'#22223b',heart:'#ff4d6d',heartE:'#4a4e69',
+ hud:'#8a5a32',heart:'#ff4d6d',heartE:'#4a4e69',
  sky:'#8ecae6',sun:'#ffb703',sun2:'#fb8500'
 };
 const px=(x,y,c,w=1,h=1)=>{X.fillStyle=c;X.fillRect(x,y,w,h)};
@@ -722,7 +722,7 @@ const HEART=[".xx.xx.","xxxxxxx","xxxxxxx",".xxxxx.","..xxx..","...x..."];
 const BUG=[["...k..k...","..kkkkkk..",".kddddddk.","kdlkddlkdk","kddddddddk",".kkkkkkkk.",".k.k..k.k."],["..k....k..","..kkkkkk..",".kddddddk.","kdlkddlkdk","kddddddddk",".kkkkkkkk.","k..k..k..k"]];
 const hash=(a,b)=>((a*73856093)^(b*19349663))>>>0;
 // hand the drawing tools to the look file (theme.js)
-TH.bind({X,px,txt,hash,isHole,BS,get frame(){return frame},get VH(){return VH}});
+TH.bind({X,px,txt,hash,isHole,BS,HB,get frame(){return frame},get VH(){return VH}});
 function txt(s,x,y,c=C.ink,sz=8,al='left'){X.font=`${sz}px "DotGothic16",monospace`;X.textAlign=al;X.textBaseline='middle';X.fillStyle=c;X.fillText(s,x,y)}
 function chev(x,y,dir,o){
  const pts=[[0,0],[1,1],[2,2],[1,3],[0,4],[1,0],[2,1],[3,2],[2,3],[1,4]];
@@ -810,8 +810,8 @@ function draw(){
  const oy=Math.round((VH-144)/2);
  if(mode==='title'){TH.drawTitleBg();X.setTransform(2,0,0,2,0,oy*2);return TH.drawTitle()}
  if(mode.startsWith('side')){drawSide();X.setTransform(2,0,0,2,0,oy*2);const cx=VW/2;
-  if(mode==='sidepause'){box(36,62,88,30);txt(TH.text.pause,cx,77,C.white,9,'center')}
-  if(mode==='sideclear'){const r=sideRes;box(20,40,120,70);const T=TH.text;txt(T.clear,cx,54,C.star,11,'center');txt(`${T.time} ${r.sec.toFixed(1)}${T.sec}`,cx,72,C.white,8,'center');txt(`${T.falls} ${r.falls}`,cx,86,C.white,8,'center');if(r.best)txt(T.newBest,cx,100,C.bumL,7,'center')}
+  if(mode==='sidepause'){TH.card(36,60,88,34);txt(TH.text.pause,cx,80,TH.col.ink,10,'center')}
+  if(mode==='sideclear'){const r=sideRes;TH.card(20,38,120,76);const T=TH.text;txt(T.clear,cx,56,TH.col.cardTitle,12,'center');txt(`${T.time} ${r.sec.toFixed(1)}${T.sec}`,cx,74,TH.col.ink,8,'center');txt(`${T.falls} ${r.falls}`,cx,88,TH.col.ink,8,'center');if(r.best)txt(T.newBest,cx,102,'#e08a1a',7,'center')}
   return}
  drawWorld();drawHUD();
  X.setTransform(2,0,0,2,0,oy*2);
@@ -967,10 +967,10 @@ function drawSide(){
  for(const q of POPS){const sz=q.weak?18:13,y=q.y+oy-8-q.t*.4,t=String(q.v);X.globalAlpha=q.t>40?(55-q.t)/15:1;
   for(const [ox,oy2] of [[-1,0],[1,0],[0,-1],[0,1],[1,1]])txt(t,q.x+ox,y+oy2,C.ink,sz,'center');txt(t,q.x,y,q.weak?C.star:C.white,sz,'center');X.globalAlpha=1}
  X.setTransform(2,0,0,2,0,0);
- px(0,0,TH.col.hud,VW,HB);txt(`${COURSE.i+1}/${STAGES.length}`,4,7,TH.col.hudText,7);
- if(COURSE.boss){const k=COURSE.boss,w=Math.round(142*k.hp/BS.HP);px(8,HB+2,C.ink,144,7);px(9,HB+3,k.hurt&&(frame&2)?C.white:k.hp<=BS.HP/2?TH.col.bossHpLow:TH.col.bossHp,w,5)}
- const bx=60,left=COURSE.ink/inkMax(COURSE);txt(TH.text.ink,bx-3,7,TH.col.hudText,6,'right');const low=inkWarn>0||COURSE.ink<LP.SPACE*3,on=(frame>>3)&1;TH.drawInk(bx,3,56,left,low,on);
- txt(fmt(sideT),157,7,TH.col.hudText,8,'right');
+ // top bar: gingham cloth, mayonnaise bottle, kitchen timer (drawn by the look file)
+ TH.drawHud({stage:`${COURSE.i+1}/${STAGES.length}`,ink:COURSE.ink/inkMax(COURSE),low:inkWarn>0||COURSE.ink<LP.SPACE*3,on:(frame>>3)&1,time:fmt(sideT),sec:sideT/60,boss:COURSE.boss});
+ // the place name for the first second of a stage
+ if(sideT<60&&mode==='side')TH.drawPlace(TH.text.places[COURSE.i]||'',sideT/60);
 }
 
 /* ---------- loop: physics runs at a fixed 60 steps per second ---------- */

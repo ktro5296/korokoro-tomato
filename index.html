@@ -44,7 +44,7 @@ body[data-m=side] #bTune{display:block}
 #tune input{display:block;width:100%;margin:4px 0 0;accent-color:#ffd23f;touch-action:pan-x}
 #tuneReset{width:100%;min-height:36px;border:0;border-radius:18px;background:#fff;color:#22223b;font:14px "DotGothic16",sans-serif}
 #tbar{position:absolute;left:0;right:0;bottom:30px;z-index:2;display:none;flex-direction:column;align-items:center;gap:14px;font-family:"DotGothic16",sans-serif}
-body[data-m=title] #tbar{display:flex}
+body[data-m=title] #tbar,body[data-m=pause] #tbar{display:flex}
 #tsel{display:flex;align-items:center;gap:10px}
 .ta{width:52px;height:52px;border:3px solid #22223b;border-radius:50%;background:#fff;color:#22223b;font-size:22px;line-height:1;box-shadow:0 4px 0 #22223b;touch-action:manipulation}
 .ta:active,#bStart:active{transform:translateY(3px);box-shadow:0 1px 0 #22223b}
@@ -603,7 +603,7 @@ function startBtn(){
 /* title buttons: choose a stage with ◀ ▶, start with スタート */
 function updTitle(){$('tnum').textContent=`${TH.text.stage} ${sel+1}`;$('tname').textContent=STNAME[sel]||'';const bt=(save.lb||[])[sel];$('tbest').textContent=bt?`${TH.text.best} ${bt.toFixed(1)}${TH.text.sec}`:''}
 function nav(d){
- if(mode!=='title')return;
+ if(mode!=='title'&&mode!=='sidepause')return;
  const n=opts().length;
  if(d==='l')sel=(sel+n-1)%n;if(d==='r')sel=(sel+1)%n;
  if(d==='l'||d==='r'){S.sel();updTitle()}
@@ -867,7 +867,7 @@ function spawnSide(){const p=BALL.safe||sideCp;Object.assign(BALL,{x:p.x,y:p.y,v
 function nextStage(){if(stageI+1<STAGES.length)startSide(stageI+1);else{mode='title';S.sel()}}
 const bNext=$('bNext');
 $('bStart').textContent=TH.text.start;$('bAgain').textContent=TH.text.again;bNext.textContent=TH.text.next;
-hold($('bPrev'),()=>{au();nav('l')});hold($('bNextSt'),()=>{au();nav('r')});hold($('bStart'),()=>{au();lockOri();if(mode==='title')press()});
+hold($('bPrev'),()=>{au();nav('l')});hold($('bNextSt'),()=>{au();nav('r')});hold($('bStart'),()=>{au();lockOri();if(mode==='title')press();else if(mode==='sidepause')startSide(sel)});
 hold($('bAgain'),()=>{if(mode==='sideclear')startSide(stageI)});hold(bNext,()=>{if(mode==='sideclear')nextStage()});
 const FALLT=24; // 0.4 s of falling before the restart
 /* a safe spot: solid floor all round the ball (not a drawn bridge) */
@@ -980,7 +980,7 @@ function loop(now){
  let n=0;while(acc>=STEP&&n<10){step();acc-=STEP;n++}
  if(n===10)acc=0;
  draw();
- const mg=mode==='title'?'title':mode==='sideclear'?'clear':mode.startsWith('side')?'side':'';document.body.classList.toggle('shint',mode==='side'&&stageI===0&&!stickUsed);if(document.body.dataset.m!==mg&&mg==='title')updTitle();if(document.body.dataset.m!==mg)document.body.dataset.m=mg;
+ const mg=mode==='title'?'title':mode==='sideclear'?'clear':mode==='sidepause'?'pause':mode.startsWith('side')?'side':'';document.body.classList.toggle('shint',mode==='side'&&stageI===0&&!stickUsed);if(document.body.dataset.m!==mg&&(mg==='title'||mg==='pause')){if(mg==='pause')sel=stageI;updTitle()}if(document.body.dataset.m!==mg)document.body.dataset.m=mg;
  if(!RM)scr.style.transform=mg==='side'?'none':`rotateX(${(-tilt.y*5).toFixed(2)}deg) rotateY(${(tilt.x*5).toFixed(2)}deg)`;
  const pl=mode==='pause'||mode==='sidepause'?'▶':'II';if(bP.textContent!==pl)bP.textContent=pl;
  const sl=mute?'消音':'音';if(bS.textContent!==sl)bS.textContent=sl;

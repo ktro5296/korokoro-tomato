@@ -279,7 +279,7 @@ const STAGES=[
  {H:880,start:[80,830],goal:[12,24,136,40],
   holes:[[12,180,136,540]],
   floors:[[68,580,24,140],[68,556,60,24],[104,380,24,200],[40,356,88,24],[40,180,24,200]],
-  belts:[[68,600,24,120,0,-.06,1],[104,400,24,156,0,-.06,1],[40,200,24,156,0,-.06,1]],
+  belts:[[68,556,24,164,0,-.06,1],[104,356,24,200,0,-.06,1],[40,200,24,156,0,-.06,1]], // the slippery floor runs right up to the edge of each bend: without a line the tomato slides off
   demo:[[70,559],[126,559]]},
  {H:1100,start:[124,1060],goal:[12,24,48,40],
   holes:[[12,12,136,1076]],
@@ -899,8 +899,8 @@ hold($('bAgain'),()=>{if(mode==='sideclear')startSide(stageI)});hold(bNext,()=>{
 const FALLT=24; // 0.4 s of falling before the restart
 /* a safe spot: solid floor all round the ball (not a drawn bridge) */
 function safeSpot(b){
- // not on a strong speed belt, nor on a belt that would push the ball over an edge before the player can react
- if(COURSE.belts.some(z=>z[6]&&inRect(b.x,b.y,z)&&(Math.hypot(z[4],z[5])>=.1||isHole(COURSE,b.x+Math.sign(z[4])*28,b.y+Math.sign(z[5])*28))))return false;
+ // never on a slippery belt: it would carry the ball off an edge right after the restart
+ if(COURSE.belts.some(z=>z[6]&&inRect(b.x,b.y,z)))return false;
  const d=LP.R;for(let i=0;i<8;i++){const a=i*Math.PI/4;if(isHole(COURSE,b.x+Math.cos(a)*d,b.y+Math.sin(a)*d))return false}
  return !isHole(COURSE,b.x,b.y);
 }

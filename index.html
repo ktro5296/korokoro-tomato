@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>まめころ ローリング</title>
-<meta name="claude:search" content="スマホの縦画面向けに作った、盤面を傾けて転がすオリジナルのボールアクションゲーム。左下の仮想スティックで傾け、右下のボタンでジャンプし、豆のキャラクター「マメ」を下から上へ進めて星を集めゴールを目指す。カラフルなドット画面。チルト操作、玉転がし、ローリングボールのジャンル。">
+<title>（仮）ころころトマト</title>
+<meta name="claude:search" content="スマホの縦画面向けのオリジナルの転がしアクション。左下のスティックでトマトを転がし、別の指で画面をなぞってマヨネーズの線を描く。線は壁や橋になる。キッチンを舞台にした6ステージとミキサーのボス戦。">
 <meta name="theme-color" content="#22223b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="まめころ">
+<meta name="apple-mobile-web-app-title" content="ころころトマト">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -99,28 +99,30 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 </div>
 
 <div id="help" role="dialog" aria-label="あそびかた">
-  <h2>まめころ ローリング</h2>
-  <p>盤面をかたむけて豆の「マメ」を転がし、下のスタートから上のチェッカー模様のゴールを目指します。全4ステージ。</p>
+  <h2>（仮）ころころトマト</h2>
+  <p>キッチンを転がるトマトを、お皿（サラダボウル）まで運ぼう。全6ステージ、さいごはミキサーとの対決。</p>
   <h3>そうさ</h3>
   <dl>
-    <dt>スティック</dt><dd>左下。中心から遠いほど強く傾き、速く転がる</dd>
-    <dt>ジャンプ</dt><dd>右下のボタン。長押しで高く跳ぶ。画面タップでも跳べる</dd>
-    <dt>タイトル</dt><dd>画面の左右をタップ（またはスティック左右）でステージ選択</dd>
-    <dt>テストコース</dt><dd>タイトルで選ぶ。スティックで転がしながら、別の指で画面をなぞると盤面に線が描ける。床の上の線はかべ、あなの上の線は橋になる。線は消える前に点滅し、インクは時間で回復する。落ちたら直前の安全な場所から、インク満タンで再開。右上の ⚙ で、線の消える時間・インク・はねかえり・かそく・さいこうそくを調整できる（端末に保存）。ジャンプは使えない</dd>
-    <dt>キーボード</dt><dd>矢印・WASD＝傾き、スペース・Z＝ジャンプ、Enter＝ポーズ、M＝音、H＝この画面</dd>
+    <dt>スティック</dt><dd>左下。中心から遠いほど速く転がる。はなすとブレーキ</dd>
+    <dt>なぞる</dt><dd>別の指で画面をなぞると、マヨネーズの線が描ける。床の上ではかべ、穴の上では橋になる</dd>
+    <dt>マヨ</dt><dd>上の容器が残り。描くと減り、時間でたまる。少ないと赤く点滅</dd>
+    <dt>タイトル</dt><dd>◀ ▶ でステージをえらび、スタートで始める</dd>
+    <dt>⚙</dt><dd>右上。マヨの消える時間・量・はねかえり・かそく・さいこうそくを調整（端末に保存）</dd>
+    <dt>キーボード</dt><dd>矢印・WASD＝転がす、Enter＝ひとやすみ、M＝音、H＝この画面</dd>
   </dl>
   <h3>ルール</h3>
   <ul>
-    <li>傾きはじわっと効きます。早めに逆へ傾けて止めるのがコツ。</li>
-    <li>穴に落ちるか、ハートが0になると1ミス。旗に触れるとそこから再開。</li>
-    <li>トゲムシはジャンプで上から踏むか、勢いよく体当たりで倒せます。</li>
-    <li>矢印の床は流れます。バネ床に乗ると大ジャンプ。</li>
-    <li>早くゴールするほどタイムボーナス、星を全部集めると+1000点。</li>
+    <li>マヨネーズの線は少したつと点滅して消える。</li>
+    <li>排水口・シンク・コンロの火・カウンターの下に落ちたら、直前の安全な場所から、マヨ満タンで再開。</li>
+    <li>ミキサーは正面に当たるとはじき返される。背中の光るスイッチに当てると3倍のダメージ。</li>
+    <li>ミキサーの突進はマヨネーズの壁で止められる。回転の風は、離れていれば当たらない。</li>
   </ul>
   <button class="x" id="bClose">とじる</button>
 </div>
 <div id="rot">スマホを縦向きにして<br>あそんでね</div>
 
+<!-- 見た目（色・絵・文言）は theme.js にまとめてある -->
+<script src="theme.js"></script>
 <script>
 {
 const cv=document.getElementById('c'),X=cv.getContext('2d'),$=id=>document.getElementById(id);
@@ -599,7 +601,7 @@ function startBtn(){
  else press(),release();
 }
 /* title buttons: choose a stage with ◀ ▶, start with スタート */
-function updTitle(){$('tnum').textContent=`ステージ ${sel+1}`;$('tname').textContent=STNAME[sel]||'';const bt=(save.lb||[])[sel];$('tbest').textContent=bt?`ベスト ${bt.toFixed(1)}びょう`:''}
+function updTitle(){$('tnum').textContent=`${TH.text.stage} ${sel+1}`;$('tname').textContent=STNAME[sel]||'';const bt=(save.lb||[])[sel];$('tbest').textContent=bt?`${TH.text.best} ${bt.toFixed(1)}${TH.text.sec}`:''}
 function nav(d){
  if(mode!=='title')return;
  const n=opts().length;
@@ -719,6 +721,8 @@ const STAR=["....x....","...xxx...","xxxxxxxxx",".xxxxxxx.","..xxxxx..","..xxxxx
 const HEART=[".xx.xx.","xxxxxxx","xxxxxxx",".xxxxx.","..xxx..","...x..."];
 const BUG=[["...k..k...","..kkkkkk..",".kddddddk.","kdlkddlkdk","kddddddddk",".kkkkkkkk.",".k.k..k.k."],["..k....k..","..kkkkkk..",".kddddddk.","kdlkddlkdk","kddddddddk",".kkkkkkkk.","k..k..k..k"]];
 const hash=(a,b)=>((a*73856093)^(b*19349663))>>>0;
+// hand the drawing tools to the look file (theme.js)
+TH.bind({X,px,txt,hash,isHole,BS,get frame(){return frame},get VH(){return VH}});
 function txt(s,x,y,c=C.ink,sz=8,al='left'){X.font=`${sz}px "DotGothic16",monospace`;X.textAlign=al;X.textBaseline='middle';X.fillStyle=c;X.fillText(s,x,y)}
 function chev(x,y,dir,o){
  const pts=[[0,0],[1,1],[2,2],[1,3],[0,4],[1,0],[2,1],[3,2],[2,3],[1,4]];
@@ -801,28 +805,13 @@ function drawHUD(){
  txt(fmt(G.time),157,7,C.white,8,'right');
  px(110,4,C.heartE,13,7);px(116,7,C.sub,1,1);px(116+Math.round(tilt.x*5),7+Math.round(tilt.y*2),C.star,2,2);
 }
-function drawTitleBg(){
- px(0,0,C.sky,VW,VH);
- for(let i=0;i<VW;i+=8)px(i,0,((i/8+(frame>>5))&1)?C.sun:C.sun2,8,8);
- px(0,8,C.white,VW,2);
- px(0,VH-10,C.tuft,VW,3);px(0,VH-7,C.wFace,VW,7);
-}
-function drawTitle(){
- for(const [cx,cy] of [[22,28],[136,22],[118,104]]){px(cx,cy,C.white,14,4);px(cx+3,cy-3,C.white,8,3)}
- txt('まめころ',VW/2+1,41,C.ink,22,'center');txt('まめころ',VW/2,39,C.flag,22,'center');
- txt('ローリング',VW/2,60,C.ink,10,'center');
- px(16,90,C.tuft,128,3);px(16,93,C.wFace,128,4);
- const bx=VW/2+Math.sin(frame/40)*48;
- drawBall(bx,83,1,1,0,0,(bx-VW/2)/6);
- mask(STAR,28,74+Math.round(Math.sin(frame/9)*2),C.star,C.starO,C.starL);mask(STAR,124,74+Math.round(Math.cos(frame/9)*2),C.star,C.starO,C.starL);
-}
 function draw(){
  X.setTransform(2,0,0,2,0,0);X.imageSmoothingEnabled=false;
  const oy=Math.round((VH-144)/2);
- if(mode==='title'){drawTitleBg();X.setTransform(2,0,0,2,0,oy*2);return drawTitle()}
+ if(mode==='title'){TH.drawTitleBg();X.setTransform(2,0,0,2,0,oy*2);return TH.drawTitle()}
  if(mode.startsWith('side')){drawSide();X.setTransform(2,0,0,2,0,oy*2);const cx=VW/2;
-  if(mode==='sidepause'){box(40,62,80,30);txt('ポーズ',cx,77,C.white,9,'center')}
-  if(mode==='sideclear'){const r=sideRes;box(20,40,120,70);txt(`ステージ ${r.i+1} クリア`,cx,54,C.star,10,'center');txt(`タイム ${r.sec.toFixed(1)}びょう`,cx,72,C.white,8,'center');txt(`おちた かいすう ${r.falls}`,cx,86,C.white,8,'center');if(r.best)txt('ベスト きろく！',cx,100,C.bumL,7,'center')}
+  if(mode==='sidepause'){box(36,62,88,30);txt(TH.text.pause,cx,77,C.white,9,'center')}
+  if(mode==='sideclear'){const r=sideRes;box(20,40,120,70);const T=TH.text;txt(T.clear,cx,54,C.star,11,'center');txt(`${T.time} ${r.sec.toFixed(1)}${T.sec}`,cx,72,C.white,8,'center');txt(`${T.falls} ${r.falls}`,cx,86,C.white,8,'center');if(r.best)txt(T.newBest,cx,100,C.bumL,7,'center')}
   return}
  drawWorld();drawHUD();
  X.setTransform(2,0,0,2,0,oy*2);
@@ -839,12 +828,12 @@ function draw(){
 
 /* ---------- tuning panel: sliders change the feel on the spot and are kept on the device ---------- */
 const TUNE=[
- {k:'life',name:'せんが きえるまで',min:1,max:6,step:.5,def:3,unit:'びょう',set:v=>LP.LIFE=v*60},
- {k:'regen',name:'インクの かいふく',min:5,max:60,step:1,def:24,unit:'/びょう',set:v=>LP.REGEN=v/60},
- {k:'ink',name:'インクの さいだいりょう',min:30,max:200,step:5,def:80,unit:'',set:v=>{LP.INK=v;if(COURSE)COURSE.ink=Math.min(COURSE.ink,v)}},
- {k:'bounce',name:'せんの はねかえり',min:0,max:1,step:.05,def:.3,unit:'',set:v=>LP.LE=v},
- {k:'acc',name:'かそく',min:.03,max:.2,step:.01,def:.09,unit:'',set:v=>LP.F=v},
- {k:'vmax',name:'さいこうそく',min:1,max:4,step:.1,def:2.4,unit:'',set:v=>LP.VMAX=v},
+ {k:'life',name:TH.text.tune.life,min:1,max:6,step:.5,def:3,unit:'びょう',set:v=>LP.LIFE=v*60},
+ {k:'regen',name:TH.text.tune.regen,min:5,max:60,step:1,def:24,unit:'/びょう',set:v=>LP.REGEN=v/60},
+ {k:'ink',name:TH.text.tune.ink,min:30,max:200,step:5,def:80,unit:'',set:v=>{LP.INK=v;if(COURSE)COURSE.ink=Math.min(COURSE.ink,v)}},
+ {k:'bounce',name:TH.text.tune.bounce,min:0,max:1,step:.05,def:.3,unit:'',set:v=>LP.LE=v},
+ {k:'acc',name:TH.text.tune.acc,min:.03,max:.2,step:.01,def:.09,unit:'',set:v=>LP.F=v},
+ {k:'vmax',name:TH.text.tune.vmax,min:1,max:4,step:.1,def:2.4,unit:'',set:v=>LP.VMAX=v},
 ];
 let tuneV={};try{tuneV=JSON.parse(localStorage.getItem('mamekoro-tune')||'{}')}catch(e){}
 const tuneEl=$('tune'),tuneBtn=$('bTune'),tuneRows=$('tuneRows');
@@ -868,7 +857,7 @@ for(const el of [tuneBtn,tuneEl])el.addEventListener('pointerdown',e=>e.stopProp
 let COURSE=null,BALL=null,sideCp=null,sideT=0,sideFalls=0,sideRes=null,shake=0,inkWarn=0,stageI=0,stickUsed=false;
 buildTune();COURSE=makeLineCourse(0);
 const scam={x:0,y:0},pens=new Map();
-const STNAME=['ころがる','あな','がけの ほそみち','きゅうカーブ','ぜんぶ','ボス'];
+const STNAME=TH.text.stages;
 const opts=()=>STAGES.map((_,i)=>({i}));
 function startSide(i=stageI){
  stageI=i;sel=i;COURSE=makeLineCourse(i);POPS=[];pens.clear();sideCp=COURSE.start;BALL=makeBall(sideCp.x,sideCp.y);BALL.safe={x:sideCp.x,y:sideCp.y};sideT=0;sideFalls=0;shake=0;inkWarn=0;
@@ -877,6 +866,7 @@ function startSide(i=stageI){
 function spawnSide(){const p=BALL.safe||sideCp;Object.assign(BALL,{x:p.x,y:p.y,vx:0,vy:0,fall:0});COURSE.ink=inkMax(COURSE)}
 function nextStage(){if(stageI+1<STAGES.length)startSide(stageI+1);else{mode='title';S.sel()}}
 const bNext=$('bNext');
+$('bStart').textContent=TH.text.start;$('bAgain').textContent=TH.text.again;bNext.textContent=TH.text.next;
 hold($('bPrev'),()=>{au();nav('l')});hold($('bNextSt'),()=>{au();nav('r')});hold($('bStart'),()=>{au();lockOri();if(mode==='title')press()});
 hold($('bAgain'),()=>{if(mode==='sideclear')startSide(stageI)});hold(bNext,()=>{if(mode==='sideclear')nextStage()});
 const FALLT=24; // 0.4 s of falling before the restart
@@ -897,16 +887,24 @@ function bossFx(e){
  else if(k==='blocked'){tone(240,.12,{w:'triangle',v:.06});tone(160,.2,{at:.08,w:'triangle',v:.05});shake=8}
  else if(k==='bump'){tone(90,.15,{v:.05});shake=5}
  else if(k==='wave'){tone(220,.4,{to:40,v:.06});shake=6}
- else if(k==='hurtMe'){tone(320,.15,{to:110,v:.05});shake=7}
+ else if(k==='hurtMe'){tone(320,.15,{to:110,v:.05});shake=7;BALL.dizzy=50}
  else if(k==='guard'){tone(620,.05,{w:'triangle',v:.04});shake=3}
  else if(k==='dmg'){tone(e.weak?1100:650,.1,{to:e.weak?1800:380,v:.06});shake=e.weak?8:4;POPS.push({x:e.x,y:e.y,v:e.v,weak:e.weak,t:0})}
  else if(k==='down'){tone(520,.9,{to:50,v:.07});shake=8}
+}
+/* looks only: a sudden turn of the velocity means the tomato bumped into something, so it squashes for a moment */
+function squashCheck(pvx,pvy){
+ const b=BALL,p2=pvx*pvx+pvy*pvy;if(b.sq)b.sq=b.sq<.05?0:b.sq*.8;if(b.dizzy>0)b.dizzy--;
+ if(b.fall||p2<.36)return;const dvx=b.vx-pvx,dvy=b.vy-pvy,dv=Math.hypot(dvx,dvy);
+ if(dv>.6){b.sq=Math.min(1,dv/2.2+.35);b.sa=Math.atan2(dvy,dvx)}
 }
 function stepSide(){
  sideT++;
  if(padIn||K.size)stickUsed=true;
  let ix=tilt.x,iy=tilt.y;const m=Math.hypot(ix,iy);if(m>1){ix/=m;iy/=m}
+ const pvx=BALL.vx,pvy=BALL.vy;
  stepBall(BALL,COURSE,ix,iy);
+ squashCheck(pvx,pvy);
  if(BALL.fall){if(BALL.fall===1)tone(700,.35,{to:90,v:.04});if(++BALL.fall>FALLT){sideFalls++;spawnSide()}}
  else if(safeSpot(BALL))BALL.safe={x:BALL.x,y:BALL.y};
  if(BALL.hit){shake=Math.min(8,4+BALL.hit*2);tone(160+BALL.hit*60,.05,{w:'triangle',v:.05});BALL.hit=0}
@@ -917,7 +915,7 @@ function stepSide(){
  if(COURSE.boss?COURSE.boss.dead>90:!BALL.fall&&inRect(BALL.x,BALL.y,COURSE.goal)){
   mode='sideclear';clrT=0;pens.clear();const sec=sideT/60;save.lb=save.lb||[];const best=!save.lb[stageI]||sec<save.lb[stageI];
   sideRes={sec,falls:sideFalls,i:stageI,best};if(best)save.lb[stageI]=+sec.toFixed(2);store();S.clear();
-  bNext.textContent=stageI+1<STAGES.length?'次へ':'おわり';
+  bNext.textContent=stageI+1<STAGES.length?TH.text.next:TH.text.end;
  }
  scam.y+=(camY()-scam.y)*.12;
 }
@@ -945,64 +943,34 @@ function drawDemo(pts,oy){
  const T=110,t=Math.min(1,(frame%(T+50))/T),L=[];let tot=0;for(let i=1;i<pts.length;i++){const l=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);L.push(l);tot+=l}
  let d=t*tot,fx=pts[0][0],fy=pts[0][1];
  for(let i=1;i<pts.length;i++){const [ax,ay]=pts[i-1],[bx,by]=pts[i],l=L[i-1],u=Math.min(1,d/l);
-  for(let q=0;q<=u*l;q+=3){const qx=Math.round(ax+(bx-ax)*q/l),qy=Math.round(ay+(by-ay)*q/l);px(qx-1,qy+oy-1,isHole(COURSE,qx,qy)?C.white:C.ink,2,2)}
+  for(let q=0;q<=u*l;q+=3){const qx=Math.round(ax+(bx-ax)*q/l),qy=Math.round(ay+(by-ay)*q/l);px(qx-1,qy+oy-1,TH.demoDot(COURSE.i,isHole(COURSE,qx,qy)),2,2)}
   fx=ax+(bx-ax)*u;fy=ay+(by-ay)*u;d-=l;if(d<=0)break}
  if((frame%(T+50))<T+40)fingerIcon(fx,fy+oy);
 }
-function drawBoss(oy){
- const k=COURSE.boss,x=k.x,y=k.y+oy,blink=(frame>>2)&1;
- // the warnings, a second ahead of each attack
- if(k.st==='warnCharge'&&blink){X.save();X.translate(x,y);X.rotate(k.a);X.globalAlpha=.35;X.fillStyle=C.heart;X.fillRect(0,-BS.R,220,BS.R*2);X.restore()}
- if(k.st==='warnWave'&&blink){X.strokeStyle=C.heart;X.lineWidth=2;X.setLineDash([4,3]);X.beginPath();X.arc(x,y,BS.WAVE,0,7);X.stroke();X.setLineDash([])}
- if(k.st==='wave'){X.globalAlpha=1-.6*k.wave/BS.WAVE;X.strokeStyle=C.white;X.lineWidth=4;X.beginPath();X.arc(x,y,k.wave,0,7);X.stroke();X.globalAlpha=1}
- if(k.dead&&((frame&2)||k.dead>60))return;
- const sc=k.dead?1-k.dead/90:1,circ=(cx,cy,r,col)=>{X.fillStyle=col;X.beginPath();X.arc(cx,cy,r,0,7);X.fill()};
- X.save();X.translate(x,y);X.rotate(k.a);X.scale(sc,sc);
- // horn in front
- X.fillStyle=C.ink;X.beginPath();X.moveTo(BS.R+8,0);X.lineTo(BS.R-4,-7);X.lineTo(BS.R-4,7);X.fill();
- X.fillStyle=C.white;X.beginPath();X.moveTo(BS.R+6,0);X.lineTo(BS.R-3,-5);X.lineTo(BS.R-3,5);X.fill();
- circ(0,0,BS.R+1,C.ink);circ(0,0,BS.R,k.hurt&&(frame&1)?C.white:'#8a5cc7');circ(-2,0,BS.R-4,k.hurt&&(frame&1)?C.white:'#9d6fd8');
- // eyes look forward; dizzy eyes while stunned
- for(const e of [-5,5]){circ(BS.R*.45,e,3,C.white);if(k.stun>0&&k.st==='idle'){X.strokeStyle=C.ink;X.lineWidth=1;X.beginPath();X.moveTo(BS.R*.45-2,e-2);X.lineTo(BS.R*.45+2,e+2);X.moveTo(BS.R*.45+2,e-2);X.lineTo(BS.R*.45-2,e+2);X.stroke()}else circ(BS.R*.45+1.2,e,1.6,C.ink)}
- // glowing weak spot on the back
- const g=.5+.5*Math.sin(frame*.2);X.globalAlpha=.35+.35*g;circ(-BS.R*.72,0,6.5,C.star);X.globalAlpha=1;circ(-BS.R*.72,0,4,C.star);circ(-BS.R*.72-1,-1,1.8,C.white);
- X.restore();
- if(k.stun>0&&k.st==='idle')for(let i=0;i<3;i++){const a=frame*.12+i*2.1;txt('★',x+Math.cos(a)*11,y-BS.R-5+Math.sin(a)*3,C.star,6,'center')}
- if((k.st==='warnCharge'||k.st==='warnWave')&&blink)txt('!',x,y-BS.R-10,C.heart,14,'center');
-}
 function drawSide(){
  const oy=-Math.round(scam.y),R=(r,col)=>px(r[0],r[1]+oy,col,r[2],r[3]);
- px(0,0,C.hole,VW,VH);
+ px(0,0,TH.bg(COURSE.i),VW,VH);
  if(shake>0){const k=shake>4?2:1;X.translate(((frame&1)?k:-k),((frame>>1)&1)?k:-k)}
- // floor, then the void, then floor pieces laid back over the void
- const y0=Math.max(0,Math.floor(scam.y/16)*16),y1=Math.min(COURSE.H,scam.y+VH+16);
- for(let y=y0;y<y1;y+=16)for(let x=0;x<COURSE.W;x+=16){const c=((x+y)/16)&1?C.fl2:C.fl;if(isHole(COURSE,x+8,y+8)&&isHole(COURSE,x+1,y+1)&&isHole(COURSE,x+15,y+15))continue;R([x,y,16,16],c)}
- for(const h of COURSE.holes){R(h,C.hole)}
- for(const f of COURSE.floors){for(let y=f[1];y<f[1]+f[3];y+=8)for(let x=f[0];x<f[0]+f[2];x+=8)R([x,y,Math.min(8,f[0]+f[2]-x),Math.min(8,f[1]+f[3]-y)],((x+y)/8)&1?C.fl2:C.fl);for(let x=f[0];x<f[0]+f[2];x+=2)if(isHole(COURSE,x+1,f[1]+f[3]+1))R([x,f[1]+f[3],2,2],C.cliff)}
- for(const h of COURSE.holes)for(let x=h[0];x<h[0]+h[2];x+=2)if(!isHole(COURSE,x,h[1]-1))R([x,h[1],2,3],C.cliff);
- for(const z of COURSE.belts){const ux=Math.sign(z[4]),uy=Math.sign(z[5]),ph=Math.floor(frame*(Math.abs(z[4])+Math.abs(z[5]))*12)%16,ch=ux>0?'→':ux<0?'←':uy<0?'↑':'↓';
-  for(let j=8;j<z[3];j+=16)for(let i=8;i<z[2];i+=16){const x=z[0]+i+ux*(ph-8),y=z[1]+j+uy*(ph-8);if(x<z[0]+3||x>z[0]+z[2]-3||y<z[1]+4||y>z[1]+z[3]-3)continue;txt(ch,x,y+oy,C.arrow,7,'center')}}
- if(COURSE.goal){const g=COURSE.goal;for(let j=0;j*8<g[3];j++)for(let i=0;i*8<g[2];i++)R([g[0]+i*8,g[1]+j*8,Math.min(8,g[2]-i*8),Math.min(8,g[3]-j*8)],(i+j)&1?C.gA:C.gB)}
- for(const w of COURSE.walls){R(w,C.wTop);R([w[0],w[1]+w[3]-3,w[2],3],C.wFace)}
- // drawn lines: bridges are planks, walls are blue; both fade out at the end of their life
- X.lineCap='round';X.lineJoin='round';
- const BLINK=45;
- for(const s of COURSE.strokes){const p=s.pts;for(let i=0;i<p.length;i++){const a=p[i],b=p[i+1]||a,left=LP.LIFE-(COURSE.t-a.t);if(left<=0)continue;
-  // in its last 0.75 s a line blinks, faster near the end
+ // floor, holes, counter edges, belts, goal and walls: all drawn by the look file
+ TH.drawStage(COURSE,oy,scam.y);
+ // drawn lines (mayonnaise): in its last 0.75 s a line blinks, faster near the end
+ const BLINK=45,list=[];
+ for(const s of COURSE.strokes){const p=s.pts,segs=[];for(let i=0;i<p.length;i++){const a=p[i],b=p[i+1]||a,left=LP.LIFE-(COURSE.t-a.t);if(left<=0)continue;
   if(left<BLINK&&((frame>>(left<18?1:2))&1))continue;
-  if(s.flash){X.strokeStyle=C.white;X.lineWidth=LP.LR*2+3;X.beginPath();X.moveTo(a.x,a.y+oy);X.lineTo(b.x,b.y+oy);X.stroke();continue}
-  if(a.bridge){X.strokeStyle=C.wFace;X.lineWidth=LP.LR*2+3;X.beginPath();X.moveTo(a.x,a.y+oy);X.lineTo(b.x,b.y+oy);X.stroke();X.strokeStyle=C.cliffT;X.lineWidth=LP.LR*2+1;X.beginPath();X.moveTo(a.x,a.y+oy);X.lineTo(b.x,b.y+oy);X.stroke()}
-  else{X.strokeStyle=C.bum;X.lineWidth=LP.LR*2;X.beginPath();X.moveTo(a.x,a.y+oy);X.lineTo(b.x,b.y+oy);X.stroke()}}}
+  segs.push({a,b,bridge:a.bridge,flash:s.flash>0})}list.push(segs)}
+ TH.drawMayo(list,oy);
  if(COURSE.demo&&!COURSE.drew)drawDemo(COURSE.demo,oy);
- if(COURSE.boss)drawBoss(oy);
- const s=BALL.fall?Math.max(0,1-BALL.fall/FALLT):1;drawBall(BALL.x,BALL.y+oy+(BALL.fall?Math.min(6,BALL.fall/5):0),s*LP.R/6,BALL.fx,BALL.fy,0,BALL.roll/LP.R);
+ if(COURSE.boss)TH.drawBoss(COURSE.boss,oy);
+ // the tomato: squashes on a hit, goes flat and dizzy when it falls
+ {const f=BALL.fall?Math.min(1,BALL.fall/FALLT):0;X.globalAlpha=f>.7?Math.max(0,(1-f)/.3):1;
+  TH.drawTomato(BALL.x,BALL.y+oy+f*3,LP.R*(1-f*.25),BALL.fx,BALL.fy,BALL.roll/LP.R,{sq:BALL.sq||0,sa:BALL.sa||0,dizzy:BALL.dizzy>0,flat:f});X.globalAlpha=1}
  for(const q of POPS){const sz=q.weak?18:13,y=q.y+oy-8-q.t*.4,t=String(q.v);X.globalAlpha=q.t>40?(55-q.t)/15:1;
   for(const [ox,oy2] of [[-1,0],[1,0],[0,-1],[0,1],[1,1]])txt(t,q.x+ox,y+oy2,C.ink,sz,'center');txt(t,q.x,y,q.weak?C.star:C.white,sz,'center');X.globalAlpha=1}
  X.setTransform(2,0,0,2,0,0);
- px(0,0,C.hud,VW,HB);txt(`${COURSE.i+1}/${STAGES.length}`,4,7,C.white,7);
- if(COURSE.boss){const k=COURSE.boss,w=Math.round(142*k.hp/BS.HP);px(8,HB+2,C.ink,144,7);px(9,HB+3,k.hurt&&(frame&2)?C.white:k.hp<=BS.HP/2?C.heart:'#a66be0',w,5)}
- const bw=50,bx=64,left=COURSE.ink/inkMax(COURSE);txt('インク',bx-2,7,C.white,6,'right');const low=inkWarn>0||COURSE.ink<LP.SPACE*3,on=(frame>>3)&1;px(bx,3,low&&on?C.heart:C.ink,bw,8);px(bx+1,4,low?(on?C.white:C.heart):C.bum,Math.max(low?1:0,Math.round((bw-2)*left)),6);
- txt(fmt(sideT),157,7,C.white,8,'right');
+ px(0,0,TH.col.hud,VW,HB);txt(`${COURSE.i+1}/${STAGES.length}`,4,7,TH.col.hudText,7);
+ if(COURSE.boss){const k=COURSE.boss,w=Math.round(142*k.hp/BS.HP);px(8,HB+2,C.ink,144,7);px(9,HB+3,k.hurt&&(frame&2)?C.white:k.hp<=BS.HP/2?TH.col.bossHpLow:TH.col.bossHp,w,5)}
+ const bx=60,left=COURSE.ink/inkMax(COURSE);txt(TH.text.ink,bx-3,7,TH.col.hudText,6,'right');const low=inkWarn>0||COURSE.ink<LP.SPACE*3,on=(frame>>3)&1;TH.drawInk(bx,3,56,left,low,on);
+ txt(fmt(sideT),157,7,TH.col.hudText,8,'right');
 }
 
 /* ---------- loop: physics runs at a fixed 60 steps per second ---------- */

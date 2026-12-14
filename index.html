@@ -4,6 +4,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>（仮）ころころトマト</title>
+<!-- Google アナリティクス(GA4) ここから -->
+<script>
+(function () {
+  var GA_ID = 'G-XXXXXXXX'; // ← 取得した測定IDに置き換える
+  var GAME = 'korokoro-tomato';      // どのゲームの記録か(game_name として送る)
+  var ready = /^G-[A-Z0-9]+$/.test(GA_ID) && GA_ID.indexOf('XXXX') < 0;
+  var debug = /[?&]ga_debug=1/.test(location.search); // URLに ?ga_debug=1 を付けると DebugView に出る
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = function () { dataLayer.push(arguments); };
+  if (ready) {
+    var s = document.createElement('script');
+    s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID;
+    document.head.appendChild(s);
+    gtag('js', new Date());
+    gtag('config', GA_ID, debug ? { debug_mode: true } : {});
+  }
+  // ゲーム内から ga4Event('game_start', {...}) のように呼ぶ。計測が失敗してもゲームは止めない
+  window.ga4Event = function (name, params) {
+    try {
+      var p = Object.assign({ game_name: GAME }, params || {});
+      if (debug) p.debug_mode = true;
+      if (debug || !ready) console.log('[GA4]', name, p);
+      if (ready) gtag('event', name, p);
+    } catch (e) {}
+  };
+})();
+</script>
+<!-- Google アナリティクス(GA4) ここまで -->
 <meta name="claude:search" content="スマホの縦画面向けのオリジナルの転がしアクション。左下のスティックでトマトを転がし、別の指で画面をなぞってマヨネーズの線を描く。線は壁や橋になる。キッチンを舞台にした6ステージとミキサーのボス戦。">
 <meta name="theme-color" content="#c8935a">
 <meta name="mobile-web-app-capable" content="yes">
@@ -887,6 +915,7 @@ const scam={x:0,y:0},pens=new Map();
 const STNAME=TH.text.stages;
 const opts=()=>STAGES.map((_,i)=>({i}));
 function startSide(i=stageI){
+ ga4Event('game_start',{stage:i+1});
  stageI=i;sel=i;COURSE=makeLineCourse(i);POPS=[];pens.clear();sideCp=COURSE.start;BALL=makeBall(sideCp.x,sideCp.y);BALL.safe={x:sideCp.x,y:sideCp.y};sideT=0;sideFalls=0;shake=0;inkWarn=0;
  scam.y=camY();mode='side';K.clear();S.sel();
 }
@@ -895,7 +924,7 @@ function nextStage(){if(stageI+1<STAGES.length)startSide(stageI+1);else{mode='ti
 const bNext=$('bNext');
 $('bStart').textContent=TH.text.start;$('bAgain').textContent=TH.text.again;bNext.textContent=TH.text.next;
 hold($('bPrev'),()=>{au();nav('l')});hold($('bNextSt'),()=>{au();nav('r')});hold($('bStart'),()=>{au();lockOri();if(mode==='title')press();else if(mode==='sidepause')startSide(sel)});
-hold($('bAgain'),()=>{if(mode==='sideclear')startSide(stageI)});hold(bNext,()=>{if(mode==='sideclear')nextStage()});
+hold($('bAgain'),()=>{if(mode==='sideclear'){ga4Event('retry',{stage:stageI+1});startSide(stageI)}});hold(bNext,()=>{if(mode==='sideclear')nextStage()});
 const FALLT=24; // 0.4 s of falling before the restart
 /* a safe spot: solid floor all round the ball (not a drawn bridge) */
 function safeSpot(b){
@@ -941,6 +970,9 @@ function stepSide(){
  for(const q of POPS)q.t++;POPS=POPS.filter(q=>q.t<55);
  if(COURSE.boss?COURSE.boss.dead>90:!BALL.fall&&inRect(BALL.x,BALL.y,COURSE.goal)){
   mode='sideclear';clrT=0;pens.clear();const sec=sideT/60;save.lb=save.lb||[];const best=!save.lb[stageI]||sec<save.lb[stageI];
+  const prevBest=save.lb[stageI];
+  ga4Event('game_over',{stage:stageI+1,result:'clear',score:+sec.toFixed(1),falls:sideFalls,play_seconds:Math.round(sec)});
+  if(best&&prevBest)ga4Event('best_update',{stage:stageI+1,score:+sec.toFixed(1),previous_best:prevBest});
   sideRes={sec,falls:sideFalls,i:stageI,best};if(best)save.lb[stageI]=+sec.toFixed(2);store();S.clear();
   bNext.textContent=stageI+1<STAGES.length?TH.text.next:TH.text.end;
  }

@@ -36,6 +36,9 @@ canvas{display:block;width:160px;height:144px;image-rendering:pixelated;image-re
 #bJump{justify-self:end;width:min(112px,30vw);aspect-ratio:1;border-radius:50%;border:0;background:var(--red);color:#fff;font:18px "DotGothic16",sans-serif;box-shadow:inset -5px -6px 0 rgba(0,0,0,.22),0 5px 0 #8f1d27;touch-action:none;padding:0}
 #bJump.on{transform:translateY(4px);box-shadow:inset 3px 3px 0 rgba(0,0,0,.3),0 1px 0 #8f1d27}
 body[data-m=side] #bJump,body[data-m=title] #bJump{opacity:.3}
+/* jump off (default): the button is hidden and its corner becomes a drawing pad (a small copy of the game screen) */
+#pad{display:none;position:relative;justify-self:end;height:100%;max-width:100%;aspect-ratio:160/240;border-radius:12px;touch-action:none}
+body.nojump #bJump{display:none}body.nojump #pad{display:block}
 #bTune{position:absolute;top:50px;right:14px;z-index:3;display:none;width:40px;height:40px;border:0;border-radius:20px;background:rgba(34,34,59,.85);color:#fff;font-size:20px;line-height:40px;padding:0;touch-action:manipulation}
 body[data-m=side] #bTune{display:block}
 #tune{position:absolute;top:96px;right:12px;z-index:3;display:none;width:min(270px,calc(100% - 24px));max-height:calc(100% - 108px);overflow:auto;padding:12px 14px;border-radius:14px;background:rgba(34,34,59,.94);color:#fff;font:13px "DotGothic16",sans-serif;touch-action:pan-y}
@@ -95,6 +98,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
       <button class="sm" id="bHelp" aria-label="あそびかた">？</button>
     </div>
     <button id="bJump">ジャンプ</button>
+    <div id="pad" aria-label="線を描くパッド"></div>
   </div>
 </div>
 
@@ -457,6 +461,9 @@ const S={
 const K=new Set(),KM={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d'},JK=['Space','KeyZ','KeyX','KeyJ'];
 const tilt={x:0,y:0};
 let padIn=null,inMag=0,jumpHeld=false,jumpQ=0;
+/* jump: kept in the game, but off unless turned on in the tuning panel */
+let jumpOn=false;const padEl=$('pad');
+function setJump(on){jumpOn=!!on;document.body.classList.toggle('nojump',!jumpOn);if(!jumpOn)release()}
 const helpEl=$('help');
 addEventListener('keydown',e=>{
  const c=e.code;if(KM[c]||c==='Space')e.preventDefault();au();
@@ -464,7 +471,7 @@ addEventListener('keydown',e=>{
  if(c==='Escape'||c==='KeyH'){helpEl.classList.contains('open')?closeHelp():openHelp();return}
  if(helpEl.classList.contains('open'))return;
  if(KM[c]){K.add(KM[c]);nav(KM[c])}
- if(JK.includes(c))press();
+ if(JK.includes(c)&&jumpOn)press();
  if(c==='Enter'||c==='KeyP')startBtn();
  if(c==='KeyM')toggleMute();
 });
@@ -498,7 +505,7 @@ function hold(el,down,up){
  el.addEventListener('keydown',e=>e.stopPropagation());
  el.addEventListener('click',e=>{if(e.detail===0){down();up&&setTimeout(up,120)}});
 }
-hold($('bJump'),press,release);hold($('bPause'),startBtn);hold($('bSnd'),toggleMute);hold($('bHelp'),openHelp);
+hold($('bJump'),()=>{if(jumpOn)press()},release);hold($('bPause'),startBtn);hold($('bSnd'),toggleMute);hold($('bHelp'),openHelp);
 $('bClose').addEventListener('pointerup',closeHelp);$('bClose').addEventListener('click',closeHelp);
 function openHelp(){if(mode==='play')mode='pause';if(mode==='side')mode='sidepause';K.clear();release();stkEnd();helpEl.classList.add('open')}
 function closeHelp(){helpEl.classList.remove('open')}
@@ -534,6 +541,7 @@ function fit(){
  if(aw<20||ah<20)return;
  VH=clamp(Math.floor(VW*ah/aw),144,320);
  if(cv.height!==VH*2){cv.width=VW*2;cv.height=VH*2}
+ padEl.style.aspectRatio=`${VW}/${VH}`;
  const k=Math.min(aw/VW,ah/VH);
  cv.style.width=Math.floor(VW*k)+'px';cv.style.height=Math.floor(VH*k)+'px';
  if(G&&B)camTo(true);
@@ -583,7 +591,7 @@ function clear(){
 function next(){if(lvI+1<LV.length)load(lvI+1);else{mode='end';clrT=0}}
 function press(){
  jumpHeld=true;
- if(mode==='play'){jumpQ=8;return}
+ if(mode==='play'){if(jumpOn)jumpQ=8;return}
  if(mode==='title'){S.sel();startSide(sel)}
  else if(mode==='sidepause')mode='side';
  else if(mode==='sideclear'&&clrT>45)nextStage();
@@ -848,6 +856,10 @@ function buildTune(){
   inp.addEventListener('input',()=>{const n=+inp.value;tuneV[t.k]=n;t.set(n);sp.textContent=fmtTune(t,n);try{localStorage.setItem('mamekoro-tune',JSON.stringify(tuneV))}catch(e){}});
   tuneRows.append(lb);
  }
+ const jl=document.createElement('label'),jc=document.createElement('input');jl.className='chk';
+ Object.assign(jc,{type:'checkbox',checked:!!tuneV.jump});jl.append(jc,' '+TH.text.tune.jump);setJump(jc.checked);
+ jc.addEventListener('change',()=>{tuneV.jump=jc.checked;setJump(jc.checked);try{localStorage.setItem('mamekoro-tune',JSON.stringify(tuneV))}catch(e){}});
+ tuneRows.append(jl);
 }
 tuneBtn.addEventListener('click',()=>{const o=tuneEl.classList.toggle('open');tuneBtn.setAttribute('aria-expanded',o)});
 $('tuneReset').addEventListener('click',()=>{tuneV={};try{localStorage.removeItem('mamekoro-tune')}catch(e){}buildTune()});
@@ -920,7 +932,8 @@ function stepSide(){
  scam.y+=(camY()-scam.y)*.12;
 }
 /* each finger on the game screen draws its own line; the stick finger is handled by the stick */
-function toWorld(e){const r=cv.getBoundingClientRect();return [(e.clientX-r.left)/r.width*VW,(e.clientY-r.top)/r.height*VH+Math.round(scam.y)]}
+const padPens=new Map();
+function toWorld(e){const r=(padPens.has(e.pointerId)?padEl:cv).getBoundingClientRect();return [(e.clientX-r.left)/r.width*VW,(e.clientY-r.top)/r.height*VH+Math.round(scam.y)]}
 let penTone=0;
 function penAt(e){
  const s=pens.get(e.pointerId);if(!s)return;const [x,y]=toWorld(e);const before=COURSE.ink;
@@ -932,8 +945,13 @@ function penAt(e){
 }
 function penDown(e){if(mode!=='side')return;COURSE.drew=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}pens.set(e.pointerId,beginStroke(COURSE));penAt(e)}
 cv.addEventListener('pointermove',e=>{if(mode!=='side'||!pens.has(e.pointerId))return;const list=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const ev of (list.length?list:[e]))penAt(ev)});
-const penUp=e=>{pens.delete(e.pointerId)};
+const penUp=e=>{pens.delete(e.pointerId);padPens.delete(e.pointerId)};
 cv.addEventListener('pointerup',penUp);cv.addEventListener('pointercancel',penUp);
+/* the drawing pad: the same as drawing on the screen, scaled down; a ring on the screen shows where the pen is */
+padEl.addEventListener('pointerdown',e=>{e.preventDefault();au();lockOri();if(mode!=='side')return;padPens.set(e.pointerId,null);
+ COURSE.drew=true;try{padEl.setPointerCapture(e.pointerId)}catch(_){}pens.set(e.pointerId,beginStroke(COURSE));penAt(e);padPens.set(e.pointerId,toWorld(e))});
+padEl.addEventListener('pointermove',e=>{if(mode!=='side'||!pens.has(e.pointerId))return;const list=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const ev of (list.length?list:[e]))penAt(ev);padPens.set(e.pointerId,toWorld(e))});
+['pointerup','pointercancel','lostpointercapture'].forEach(t=>padEl.addEventListener(t,penUp));
 /* a pointing finger, fingertip at x,y */
 const HAND=['..##.......','.#ww#......','.#ww#......','.#ww###....','.#wwwww##..','##wwwwwww#.','#w#wwwwwww#','#wwwwwwwww#','.#wwwwwwww#','.#wwwwwww#.','..#wwwwww#.','...######..'];
 function fingerIcon(x,y){x=Math.round(x)-2;y=Math.round(y);
@@ -959,6 +977,7 @@ function drawSide(){
   if(left<BLINK&&((frame>>(left<18?1:2))&1))continue;
   segs.push({a,b,bridge:a.bridge,flash:s.flash>0})}list.push(segs)}
  TH.drawMayo(list,oy);
+ for(const p of padPens.values())if(p)TH.drawPadPen(p[0],p[1]+oy);
  if(COURSE.demo&&!COURSE.drew)drawDemo(COURSE.demo,oy);
  if(COURSE.boss)TH.drawBoss(COURSE.boss,oy);
  // the tomato: squashes on a hit, goes flat and dizzy when it falls

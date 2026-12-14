@@ -59,7 +59,7 @@ const text={
  clear:'できあがり！',time:'タイム',falls:'おちた かいすう',newBest:'ベスト きろく！',
  pause:'ひとやすみ',again:'もう一度',next:'つぎの りょうり',end:'ごちそうさま',start:'スタート',
  ink:'マヨ',
- tune:{life:'マヨが きえるまで',regen:'マヨの かいふく',ink:'マヨの さいだいりょう',bounce:'マヨの はねかえり',acc:'かそく',vmax:'さいこうそく'}
+ tune:{life:'マヨが きえるまで',regen:'マヨの かいふく',ink:'マヨの さいだいりょう',bounce:'マヨの はねかえり',acc:'かそく',vmax:'さいこうそく',jump:'ジャンプボタンを つかう'}
 };
 
 /* ---------- 小さな道具 ---------- */
@@ -402,6 +402,8 @@ function drawPlace(name,t){
  txt(name,VW/2,y+15.5,col.ink,12,'center');
  X.globalAlpha=1;
 }
+// 線を描くパッドで描いているとき、画面のどこにペンがあるかを示す輪
+function drawPadPen(x,y){ring(x,y,4.5,'#ffffff',2.2);ring(x,y,4.5,col.cardTitle,1.2);circ(x,y,1,col.cardTitle)}
 // ひとやすみ・できあがりの札
 function card(x,y,w,h){rr(x+1,y+2,w,h,7,'rgba(120,70,30,.3)');rr(x,y,w,h,7,col.card);gingham(x+4,y+4,w-8,3.5);rrS(x+.5,y+.5,w-1,h-1,7,col.cardLine,1.2)}
 
@@ -512,8 +514,12 @@ html,body{background:#c8935a;color:#5a3a28}
 #help,#rot{background:rgba(255,248,234,.98);color:#5a3a28}
 #help h2,#help h3{color:#d9452f}#help dt{color:#8a5a32}
 #help .x{background:#e5453a;color:#fff}
+#tune .chk{display:flex;align-items:center;gap:8px;margin-top:4px}#tune .chk input{-webkit-appearance:none;appearance:none;width:22px;height:22px;margin:0;display:inline-grid;place-content:center;border:2px solid #b07a4a;border-radius:5px;background:#fff}#tune .chk input:checked{background:#e5453a;border-color:#e5453a}#tune .chk input:checked::after{content:"✓";color:#fff;font-size:15px;line-height:1}
+/* 線を描くパッド：小さなまな板 */
+#pad{background:repeating-linear-gradient(180deg,transparent 0 11px,rgba(185,130,70,.25) 11px 12px),#f3d3a0;border:3px solid #b07a4a;box-shadow:inset 0 -4px 0 #c8935a,0 4px 0 #9a6a3e}
+#pad::after{content:"ここでも\\Aかける";white-space:pre;position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font:13px/1.5 "DotGothic16",sans-serif;color:rgba(138,90,50,.55);pointer-events:none}
 `;
 {const s=document.createElement('style');s.id='theme-css';s.textContent=CSS;document.head.appendChild(s)}
 
-return {bind,col,STAGE_LOOK,text,bg,drawStage,demoDot,drawMayo,drawTomato,drawHud,drawPlace,card,drawBoss,drawTitleBg,drawTitle};
+return {bind,col,STAGE_LOOK,text,bg,drawStage,demoDot,drawMayo,drawTomato,drawHud,drawPlace,drawPadPen,card,drawBoss,drawTitleBg,drawTitle};
 })();

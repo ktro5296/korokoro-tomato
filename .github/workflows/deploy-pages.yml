@@ -27,7 +27,7 @@ jobs:
       - name: 公開するファイルをまとめる
         run: |
           mkdir -p _site
-          cp index.html manifest.webmanifest icon.svg icon-180.png icon-192.png icon-512.png _site/
+          cp index.html theme.js manifest.webmanifest icon.svg icon-180.png icon-192.png icon-512.png _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

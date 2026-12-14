@@ -108,7 +108,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   <h3>そうさ</h3>
   <dl>
     <dt>スティック</dt><dd>左下。中心から遠いほど速く転がる。はなすとブレーキ</dd>
-    <dt>なぞる</dt><dd>別の指で画面をなぞると、マヨネーズの線が描ける。床の上ではかべ、穴の上では橋になる</dd>
+    <dt>なぞる</dt><dd>別の指で画面をなぞると、マヨネーズの線が描ける。床の上ではかべ、穴の上では橋になる。穴のふちを少しかすめるだけなら、かべのまま。かべの端が穴にはみ出しても、横からぶつかれば止まる</dd>
     <dt>マヨ</dt><dd>上の容器が残り。描くと減り、時間でたまる。少ないと赤く点滅</dd>
     <dt>タイトル</dt><dd>◀ ▶ でステージをえらび、スタートで始める</dd>
     <dt>⚙</dt><dd>右上。マヨの消える時間・量・はねかえり・かそく・さいこうそくを調整（端末に保存）</dd>
@@ -304,6 +304,9 @@ function makeLineCourse(i=0){
 }
 const inkMax=co=>LP.INK*co.inkK;
 const isHole=(co,x,y)=>co.holes.some(h=>inRect(x,y,h))&&!co.floors.some(f=>inRect(x,y,f));
+/* far enough inside a hole that a line there is meant as a bridge, not a shield grazing the edge */
+const DEEP=7;
+const deepHole=(co,x,y)=>{for(let k=0;k<8;k++){const a=k*Math.PI/4;if(!isHole(co,x+Math.cos(a)*DEEP,y+Math.sin(a)*DEEP))return false}return true};
 function makeBall(x,y){return {x,y,vx:0,vy:0,a:0,roll:0,fall:0,fx:0,fy:-1}}
 function circRect(cx,cy,r,R){
  const qx=Math.max(R[0],Math.min(cx,R[0]+R[2])),qy=Math.max(R[1],Math.min(cy,R[1]+R[3]));
@@ -319,12 +322,22 @@ function strokeTo(co,s,b,x,y){
  const put=(px,py)=>{
   if(co.ink<LP.SPACE)return false;
   if(co.walls.some(w=>inRect(px,py,w)))return true;
-  // a line that crosses a hole is a bridge along its whole length; one that stays on the floor is a wall
-  const h=isHole(co,px,py);
-  if(h&&!s.bridge){s.bridge=true;for(const q of s.pts)q.bridge=true}
-  const bridge=!!s.bridge;
-  if(!bridge&&Math.hypot(px-b.x,py-b.y)<LP.R*.6)return true; // no wall right through the middle of the ball
-  const p={x:px,y:py,t:co.t,h,bridge,s};co.lines.push(p);s.pts.push(p);co.ink-=LP.SPACE;return true;
+  // bridge or shield, point by point:
+  //  - over a hole, well away from its edge (DEEP) -> bridge; so is the part over the hole joined to it
+  //  - a line that only grazes a hole edge stays a wall (a shield along a cliff)
+  //  - floor parts of a line that also bridges a hole are "ramp" walls: they stop a ball hitting them
+  //    from the side (a shield across a narrow path whose ends stick out over the void),
+  //    but let a ball roll along them onto the bridge
+  const h=isHole(co,px,py),deep=h&&deepHole(co,px,py),q=s.pts[s.pts.length-1];
+  const bridge=h&&(deep||!!(q&&q.h&&q.bridge));
+  if(!bridge&&!s.deep&&!deep&&Math.hypot(px-b.x,py-b.y)<LP.R*.6)return true; // no wall right through the middle of the ball
+  const p={x:px,y:py,t:co.t,h,bridge,ramp:!h&&!!s.deep,s,tx:0,ty:0};
+  if(q){const d=Math.hypot(px-q.x,py-q.y)||1;p.tx=(px-q.x)/d;p.ty=(py-q.y)/d;if(!q.tx&&!q.ty){q.tx=p.tx;q.ty=p.ty}}
+  if(deep){
+   for(let k=s.pts.length-1;k>=0&&s.pts[k].h;k--)s.pts[k].bridge=true; // the shallow part leading in
+   if(!s.deep){s.deep=true;for(const o of s.pts)if(!o.h)o.ramp=true}
+  }
+  co.lines.push(p);s.pts.push(p);co.ink-=LP.SPACE;return true;
  };
  if(!s.last){s.last={x,y};put(x,y);return}
  let lx=s.last.x,ly=s.last.y,dx=x-lx,dy=y-ly,L=Math.hypot(dx,dy);
@@ -365,7 +378,9 @@ function stepBall(b,co,ix,iy){
   for(let it=0;it<3;it++){
    let best=null;
    for(const w of co.walls){const h=circRect(b.x,b.y,LP.R,w);if(h&&(!best||h.p>best.p))best=h}
-   for(const p of co.lines){if(p.bridge)continue;const dx=b.x-p.x,dy=b.y-p.y,d=Math.hypot(dx,dy),m=LP.R+LP.LR;if(d<m&&d>1e-6){const h={nx:dx/d,ny:dy/d,p:m-d,line:p};if(!best||h.p>best.p)best=h}}
+   // where the ball is heading (a ball at rest is never blocked by a ramp it sits against)
+   const ux=b.vx,uy=b.vy,us=Math.hypot(ux,uy);
+   for(const p of co.lines){if(p.bridge)continue;if(p.ramp&&(us<.05||Math.abs(ux*p.tx+uy*p.ty)>us*.77))continue;const dx=b.x-p.x,dy=b.y-p.y,d=Math.hypot(dx,dy),m=LP.R+LP.LR;if(d<m&&d>1e-6){const h={nx:dx/d,ny:dy/d,p:m-d,line:p};if(!best||h.p>best.p)best=h}}
    if(!best)break;
    b.x+=best.nx*best.p;b.y+=best.ny*best.p;
    const vn=b.vx*best.nx+b.vy*best.ny,e=best.line?LP.LE:LP.E;if(vn<0){b.vx-=(1+e)*vn*best.nx;b.vy-=(1+e)*vn*best.ny;if(best.line&&vn<-.35){best.line.s.flash=10;b.hit=Math.max(b.hit||0,-vn)}}
